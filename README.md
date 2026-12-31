@@ -74,7 +74,7 @@ The same option helps if the automatic download fails.
 
 **Log file:** `~/Library/Logs/SwissManagerMac.log`. Attach it when reporting a problem.
 
-**Dock icon.** While running, the Dock may show a Wine icon instead of the Swiss-Manager one.
+**Nothing seems to happen after a click.** The Dock icon appears together with the window, usually after about 5 seconds. The first start after an installation or update can take longer.
 
 **Future macOS.** Wine here needs Rosetta 2 on Apple Silicon. Apple has said general Rosetta support ends after macOS 27, so test before upgrading to macOS 28.
 

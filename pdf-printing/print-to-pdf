@@ -1,6 +1,7 @@
 #!/bin/bash
 # Receives one printed document from Wine (PostScript, on standard input),
 # saves it as a PDF in ~/Swiss-Manager/Printed and opens it in Preview.
+unset CFProcessPath   # set by the app for Wine only
 GS="$(cd "$(dirname "$0")" && pwd)/ghostscript"
 OUT="$HOME/Swiss-Manager/Printed"
 PS="$(mktemp "${TMPDIR:-/tmp}/smm-print.XXXXXX")" || exit 1

@@ -354,6 +354,8 @@ cat >"$NEW/Contents/Info.plist" <<'PLIST'
   <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
   <key>LSMinimumSystemVersion</key><string>10.15</string>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- No Dock icon for the starter itself; the Swiss-Manager window has one. -->
+  <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
 
@@ -369,12 +371,33 @@ if [ ! -x "$WINE" ] || [ ! -f "$EXE" ]; then
 fi
 # Only real errors go to the log, so that a crash can be diagnosed.
 export WINEPREFIX="$SUPPORT/prefix" WINEDEBUG=err+all,warn+seh,fixme-all MVK_CONFIG_LOG_LEVEL=0
+APP_BIN="$(cd "$(dirname "$0")" && pwd)/launch.sh"
+
+# Brings the open Swiss-Manager window to the front. Fails if there is none.
+ID="$(defaults read "${APP_BIN%/MacOS/launch.sh}/Info" CFBundleIdentifier)"
+show_window() {
+  local pid
+  pid="$(lsappinfo list | grep -A5 "bundleID=\"$ID\"" | grep 'type="Foreground"' | sed -n 's/.*pid = \([0-9]*\).*/\1/p' | head -n 1)"
+  [ -n "$pid" ] || return 1
+  osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($pid).activateWithOptions(3)" >/dev/null 2>&1
+  return 0
+}
+if show_window; then exit 0; fi   # it is already open
 cd "$(dirname "$EXE")" || exit 1
 mkdir -p "$HOME/Library/Logs"
 LOG="$HOME/Library/Logs/SwissManagerMac.log"
 # Keep the log from growing for ever (1 MB, one older copy).
 if [ "$(stat -f %z "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then mv -f "$LOG" "$LOG.old"; fi
-exec "$WINE" "$EXE" >>"$LOG" 2>&1
+# Makes macOS treat the Wine window as this app: one Dock icon, right name.
+export CFProcessPath="$APP_BIN"
+nohup "$WINE" "$EXE" >>"$LOG" 2>&1 </dev/null &
+STARTED=$!
+# Stay until its window exists, so that an impatient second click does not open
+# it twice. Then bring the window to the front and leave.
+for _ in $(seq 1 45); do
+  sleep 1
+  if show_window || ! kill -0 "$STARTED" 2>/dev/null; then break; fi
+done
 LAUNCH
 chmod +x "$NEW/Contents/MacOS/launch.sh"
 
