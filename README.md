@@ -1,0 +1,97 @@
+# Swiss-Manager for Mac (unofficial)
+
+Run the Windows version of Swiss-Manager on a Mac, Apple Silicon or Intel.
+
+> **Disclaimer:** this is an unofficial community project. It is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; they are downloaded from swiss-manager.at during setup. Please do not ask the Swiss-Manager author for help with this wrapper.
+
+## Install (no Terminal needed)
+
+You need an administrator account on the Mac, an internet connection and a few GB of free space.
+
+1. Download **Swiss-Manager-Mac-Installer.dmg** from this project's Releases page and double-click it.
+2. Double-click **Install Swiss-Manager.pkg** and follow the steps.
+3. Click **OK** when Setup says it is about to download Wine, Java and Swiss-Manager. This can take several minutes, with no window on screen. When the Swiss-Manager installer window appears, click through it and keep the suggested folder.
+
+When you see "Swiss-Manager is ready", open **Swiss-Manager** from Applications or Spotlight.
+
+### If macOS blocks the installer
+
+The installer is not signed with a paid Apple certificate, so macOS warns you. Only continue if you downloaded it from this project.
+
+1. Double-click the installer, then click **Done** on the warning.
+2. Open **System Settings > Privacy & Security** and scroll to **Security**.
+3. Click **Open Anyway**, then confirm with your password.
+
+## Demo mode or licence key
+
+- **Demo:** Swiss-Manager starts as a demo until you enter a key. The official guide says the demo allows **at most 4 rounds**, and some functions are switched off.
+- **Licence:** order it at [swiss-manager.at](https://swiss-manager.at/order.aspx?lan=1). The author emails you an installation code after payment. There are two versions: **Light** (Swiss tournaments up to 60 participants and 11 rounds) and **Full**.
+
+To enter your key, while connected to the internet:
+
+1. In Swiss-Manager, open **Other > Install...**
+2. Click **Display conditions for use**, then **Accept conditions for use**.
+3. Type your **Installation code** and click **OK**. (The code `DEMO` returns to the demo.)
+
+Keep the code safe: you may need it again after reinstalling.
+
+## Where to save tournaments
+
+Save in your **Documents** folder, and back it up. In the Windows file window, your Mac's files are also reachable through drive **Z:**.
+
+## Troubleshooting
+
+**Test all of this before a real event.** Keep a Windows PC or a manual fallback for your first tournament.
+
+**"No printer" message, then Swiss-Manager closes.** Swiss-Manager needs at least one Windows printer to start. Setup adds one called **Print to file**, so this should not happen. If it does, run setup again.
+
+**Swiss-Manager opens, then closes without a message.** On Apple Silicon Macs this was caused by a Rosetta 2 bug. Setup now fixes it in its own copy of Wine. If it still happens, run the newest setup again, then report it with the log file below.
+
+**Printing and PDF.**
+
+- **On paper:** add your printer in **System Settings > Printers & Scanners**, then quit and reopen Swiss-Manager. Your printer should then appear in its print window.
+- **As a PDF:** export the list from Swiss-Manager (Excel or HTML), open it on the Mac, then choose **File > Print > Save as PDF**.
+- **Print to file** saves a PostScript (`.ps`) file, not a PDF. Recent versions of macOS cannot open these without extra software, so use the PDF steps above instead.
+
+**Pairing check (Gacrux and Java/JaVaFo).** Create a test tournament with 8 players and pair round 1.
+
+- **Current Swiss-Manager:** use **FIDE (Gacrux engine)**. It is built in and does not need Java. Swiss-Manager's own [change list](https://swiss-manager.at/downloadhist.aspx?lan=1) says JaVaFo was switched off in build 15.0.0.17 (14 December 2026), so JaVaFo not being available there is not a fault in this wrapper.
+- **Older builds with JaVaFo:** Setup installs the Java it needs. If Swiss-Manager says Java is missing, run setup again. If it asks where Java is, choose `javaw.exe` in `C:\Program Files\Eclipse Adoptium`, in the `bin` folder.
+- **If a local engine fails:** choose the same engine's **chess-results.com** option, which pairs online.
+
+**chess-results.com upload.** Check your internet connection, any VPN or firewall, and your upload rights on chess-results. Upload a test tournament first. If it still fails, note the exact error message.
+
+**Updating Swiss-Manager.** Download the new setup file from swiss-manager.at and run, in Terminal:
+
+    ./install.sh --installer ~/Downloads/SwissManagerUniCodeSetup.exe
+
+The same option helps if the automatic download fails.
+
+**"Swiss-Manager is open" during setup.** Save your tournament and quit Swiss-Manager, then run setup again.
+
+**Run setup again.** Open **Swiss-Manager Setup** from Applications. Finished steps are skipped and your tournaments are kept.
+
+**Log file:** `~/Library/Logs/SwissManagerMac.log`. Attach it when reporting a problem.
+
+**Dock icon.** While running, the Dock may show a Wine icon instead of the Swiss-Manager one.
+
+**Future macOS.** Wine here needs Rosetta 2 on Apple Silicon. Apple has said general Rosetta support ends after macOS 27, so test before upgrading to macOS 28.
+
+## Uninstall
+
+1. Move your tournaments out of drive C: if you saved any there. Those in **Documents** are safe.
+2. In Applications, drag **Swiss-Manager** and **Swiss-Manager Setup** to the Bin.
+3. To delete Wine, your settings and everything on drive C: as well, choose **Go > Go to Folder...** in Finder, enter `~/Library/Application Support`, and drag the **SwissManagerMac** folder to the Bin.
+
+## For developers
+
+    ./install.sh                  # install from source
+    ./install.sh --with-homebrew  # install Homebrew without asking, for the original app icon
+    ./build-release.sh            # build the .dmg (on macOS)
+    ./uninstall.sh                # remove; asks before deleting data
+
+Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. Homebrew is therefore optional: it only supplies `icoutils`, to extract the original icon. Without it, the app gets a plain chessboard icon. Java is Eclipse Temurin 21 (Windows x64).
+
+## Licence
+
+MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. Swiss-Manager, Wine and Java keep their own licences.
