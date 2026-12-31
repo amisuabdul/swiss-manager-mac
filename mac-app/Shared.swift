@@ -295,7 +295,7 @@ enum Report {
         try text.write(to: inner.appendingPathComponent(file.lastPathComponent), atomically: true, encoding: .utf8)
       }
     } catch { return nil }
-    return run("/usr/bin/ditto", ["-c", "-k", "--keepParent", inner.path, out.path]).code == 0 ? out : nil
+    return run("/usr/bin/ditto", ["-c", "-k", "--norsrc", "--noextattr", "--keepParent", inner.path, out.path]).code == 0 ? out : nil
   }
 }
 

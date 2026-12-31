@@ -29,6 +29,8 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 | FIDE rating list update | Works |
 | Print to PDF, names with accents | Works |
 | Excel export | Works |
+| Swiss-Manager stops while opening (tested with a program made to crash) | Tried again by itself, then explained; "Open again" worked |
+| Report a problem | Makes the file, without the account name or licence data, and opens the form |
 | Longest run | 55 minutes, no crash |
 
 ## Not tested yet
@@ -38,4 +40,5 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 - paper from a real printer
 - the big screen window with a real projector
 - a second account on the same Mac
+- a disk that is really full
 - the pairings compared with a separate pairing checker
