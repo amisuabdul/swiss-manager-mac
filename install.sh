@@ -170,6 +170,7 @@ fetch() {
   done
   wait "$CURL_PID" || rc=$?
   CURL_PID=""
+  if [ "$rc" = 0 ] && [ "${total:-0}" -gt 0 ]; then tell "bytes $total $total"; fi
   tell "cancel 0"
   return "$rc"
 }
