@@ -34,7 +34,7 @@ if [ "${1:-}" = "--purge" ]; then
   ANSWER="DELETE"
 elif [ -t 0 ]; then
   echo "The folder '$SUPPORT' holds Wine, your settings and licence, and any tournaments saved on drive C:."
-  echo "Tournaments saved in your Mac's Documents folder are not touched."
+  echo "The Swiss-Manager folder in your home folder, with your tournaments and printed PDFs, is not touched."
   read -r -p "Type DELETE to remove it permanently, or press Return to keep it: " ANSWER || ANSWER=""
 fi
 if [ "$ANSWER" = "DELETE" ]; then

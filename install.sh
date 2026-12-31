@@ -17,7 +17,6 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 PATCH="$HERE/wine-patch/wow64cpu.dll"
 PDF_SRC="$HERE/pdf-printing"
 WINE_BASE="https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VER"
-JRE_URL="https://api.adoptium.net/v3/installer/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse"
 SM_PAGE="https://swiss-manager.at/download.aspx?lan=1"
 SM_DIRECT="https://swiss-manager.at/unload/SwissManagerUniCodeSetup.exe"
 APPS="${SMM_APPS_DIR:-/Applications}"   # override only for testing
@@ -87,7 +86,7 @@ if pgrep -u "$(id -u)" -f 'SwissManager\.exe' >/dev/null; then
 fi
 
 if [ "$GUI" = 1 ]; then
-  alert "Setup will now download Wine, Java and Swiss-Manager (about 250 MB). This can take several minutes, and no window is shown while it works. You will see a message when it is ready. Click OK to start."
+  alert "Setup will now download Wine and Swiss-Manager (about 200 MB). This can take several minutes, and no window is shown while it works. You will see a message when it is ready. Click OK to start."
 fi
 
 fetch() { curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$1" >>"$LOG" 2>&1; }
@@ -282,32 +281,35 @@ PPD
 }
 add_printer || die "The built-in printer could not be set up. Swiss-Manager cannot start without a printer."
 
-# 5. Windows 64-bit Java, for the JaVaFo pairing engine. Swiss-Manager 15.0.0.17
-#    disabled JaVaFo in favour of Gacrux, which needs no Java, so a Java problem
-#    is reported but does not stop setup.
-have_java() { [ -n "$(find "$PREFIX/drive_c/Program Files" -name java.exe -print -quit 2>/dev/null)" ]; }
-install_java() {
-  local url sum
-  # The API redirects to a file on GitHub that has its checksum next to it.
-  url="$(curl -fsS --retry 3 -o /dev/null -w '%{redirect_url}' "$JRE_URL" 2>>"$LOG")" || return 1
-  [ -n "$url" ] || return 1
-  fetch "$url" "$TMP/jre.msi" || return 1
-  fetch "$url.sha256.txt" "$TMP/jre.sha256" || return 1
-  sum="$(awk '{print $1; exit}' "$TMP/jre.sha256")"
-  echo "$sum  $TMP/jre.msi" | shasum -a 256 -c - >>"$LOG" 2>&1 || return 1
-  wine_ msiexec /i "$TMP/jre.msi" /qn \
-    ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome || return 1
-  "$WINEBIN/wineserver" -w
-  have_java
-}
-JAVA_NOTE=""
-if ! have_java; then
-  say "Downloading and installing Java"
-  if ! install_java; then
-    say "Java could not be installed, continuing without it"
-    JAVA_NOTE=" Java could not be installed, so JaVaFo will not work. Run setup again to retry."
+# 5. Tournaments go to ~/Swiss-Manager, which is what "Documents" opens inside
+#    Swiss-Manager. The Mac's own Documents folder is often synced to iCloud,
+#    which can disturb open files. Older versions of this setup used it, so files
+#    from there are copied. The originals are never changed or deleted.
+DATA="$HOME/Swiss-Manager"
+use_data_folder() {
+  local docs="$PREFIX/drive_c/users/$(id -un)/Documents" old part
+  mkdir -p "$DATA" || return 1
+  if [ "$(readlink "$docs" || true)" = "$DATA" ]; then return 0; fi
+  old="$docs/SwissManagerUniCode"
+  if [ -d "$old" ] && [ ! -e "$DATA/SwissManagerUniCode" ]; then
+    say "Copying your tournaments to the Swiss-Manager folder"
+    part="$DATA/.copying"
+    rm -rf "$part"
+    if ! { cp -Rp "$old" "$part" && diff -rq "$old" "$part"; } >>"$LOG" 2>&1; then
+      rm -rf "$part"
+      return 1
+    fi
+    mv "$part" "$DATA/SwissManagerUniCode" || return 1
   fi
-fi
+  if [ -L "$docs" ]; then
+    rm "$docs" || return 1
+  elif [ -d "$docs" ]; then
+    # A real folder: keep it next to the new link.
+    mv "$docs" "$docs before $(date '+%Y-%m-%d %H.%M.%S')" || return 1
+  fi
+  ln -s "$DATA" "$docs"
+}
+use_data_folder || die "Your tournaments could not be copied to the Swiss-Manager folder. Nothing was deleted. If your Mac asks for access to Documents, click Allow, then run setup again."
 
 # 6. Swiss-Manager, from the official site or a file you supply.
 find_exe() {
@@ -474,4 +476,4 @@ rm -rf "$APP" || die "The old Swiss-Manager.app could not be replaced."
 mv "$NEW" "$APP"
 touch "$APP"
 say "Finished"
-alert "Swiss-Manager is ready. Open it from Applications or Spotlight.$JAVA_NOTE$PDF_NOTE"
+alert "Swiss-Manager is ready. Open it from Applications or Spotlight.$PDF_NOTE"

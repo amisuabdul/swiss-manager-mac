@@ -10,7 +10,7 @@ You need an administrator account on the Mac, an internet connection and a few G
 
 1. Download **Swiss-Manager-Mac-Installer.dmg** from this project's Releases page and double-click it.
 2. Double-click **Install Swiss-Manager.pkg** and follow the steps.
-3. Click **OK** when Setup says it is about to download Wine, Java and Swiss-Manager. This can take several minutes, with no window on screen. When the Swiss-Manager installer window appears, click through it and keep the suggested folder.
+3. Click **OK** when Setup says it is about to download Wine and Swiss-Manager. This can take several minutes, with no window on screen. When the Swiss-Manager installer window appears, click through it and keep the suggested folder.
 
 When you see "Swiss-Manager is ready", open **Swiss-Manager** from Applications or Spotlight.
 
@@ -37,7 +37,9 @@ Keep the code safe: you may need it again after reinstalling.
 
 ## Where to save tournaments
 
-Save in your **Documents** folder, and back it up. In the Windows file window, your Mac's files are also reachable through drive **Z:**.
+Swiss-Manager saves in the **Swiss-Manager** folder in your home folder. Back that folder up. In the Windows file window it is called **Documents**, and the rest of your Mac's files are on drive **Z:**.
+
+If an earlier version of this setup kept your tournaments in the Mac's **Documents** folder, Setup copies them to the new place. The originals stay where they are, but Swiss-Manager no longer uses them.
 
 ## Troubleshooting
 
@@ -54,11 +56,15 @@ Save in your **Documents** folder, and back it up. In the Windows file window, y
 - **Which Macs:** this needs an Apple chip and macOS 27. On other Macs, Setup says that PDF printing is not available. Export the list to Excel instead, open it on the Mac and print from there.
 - **Printing straight to a Mac printer** from Swiss-Manager has not been tested.
 
-**Pairing check (Gacrux and Java/JaVaFo).** Create a test tournament with 8 players and pair round 1.
+**Pairing check.** Create a test tournament with 8 players and pair round 1.
 
-- **Current Swiss-Manager:** use **FIDE (Gacrux engine)**. It is built in and does not need Java. Swiss-Manager's own [change list](https://swiss-manager.at/downloadhist.aspx?lan=1) says JaVaFo was switched off in build 15.0.0.17 (14 December 2026), so JaVaFo not being available there is not a fault in this wrapper.
-- **Older builds with JaVaFo:** Setup installs the Java it needs. If Swiss-Manager says Java is missing, run setup again. If it asks where Java is, choose `javaw.exe` in `C:\Program Files\Eclipse Adoptium`, in the `bin` folder.
-- **If a local engine fails:** choose the same engine's **chess-results.com** option, which pairs online.
+- Use **FIDE (Gacrux engine)**. It is built in.
+- JaVaFo is not supported here. Swiss-Manager's own [change list](https://swiss-manager.at/downloadhist.aspx?lan=1) says it was switched off in build 15.0.0.17 (14 December 2026). Setup therefore no longer installs Java.
+- **If the engine fails:** choose its **chess-results.com** option, which pairs online.
+
+**The language window opens at every start.** Swiss-Manager only remembers a language that you pick from the list. Open the list, click your language even if it is already shown, then click **OK**.
+
+**Excel files end in `.xls..xls`.** This is a small fault in Wine's save window. The files still open normally, and you can rename them in Finder.
 
 **chess-results.com upload.** Check your internet connection, any VPN or firewall, and your upload rights on chess-results. Upload a test tournament first. If it still fails, note the exact error message.
 
@@ -80,7 +86,7 @@ The same option helps if the automatic download fails.
 
 ## Uninstall
 
-1. Move your tournaments out of drive C: if you saved any there. Those in **Documents** are safe.
+1. Move your tournaments out of drive C: if you saved any there. Those in the **Swiss-Manager** folder are safe.
 2. In Applications, drag **Swiss-Manager** and **Swiss-Manager Setup** to the Bin.
 3. To delete Wine, your settings and everything on drive C: as well, choose **Go > Go to Folder...** in Finder, enter `~/Library/Application Support`, and drag the **SwissManagerMac** folder to the Bin.
 
@@ -92,8 +98,8 @@ The same option helps if the automatic download fails.
     ./build-release.sh            # build the .dmg (on macOS)
     ./uninstall.sh                # remove; asks before deleting data
 
-Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. Homebrew is therefore optional: it only supplies `icoutils`, to extract the original icon. Without it, the app gets a plain chessboard icon. Java is Eclipse Temurin 21 (Windows x64).
+Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. Homebrew is therefore optional: it only supplies `icoutils`, to extract the original icon. Without it, the app gets a plain chessboard icon.
 
 ## Licence
 
-MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. The PDF converter is Ghostscript, which uses the GNU AGPL 3 or later (see [pdf-printing](pdf-printing/README.md)). Swiss-Manager, Wine and Java keep their own licences.
+MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. The PDF converter is Ghostscript, which uses the GNU AGPL 3 or later (see [pdf-printing](pdf-printing/README.md)). Swiss-Manager and Wine keep their own licences.
