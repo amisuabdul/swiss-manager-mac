@@ -315,7 +315,13 @@ fi
 # 4. Dedicated prefix in Windows 10 mode.
 say "Preparing the Windows side"
 tell "percent 20"
-wine_ wineboot -u || die "The Windows side could not be created."
+if ! wine_ wineboot -u; then
+  # Seen on Intel Macs with this protection off; it is on unless somebody changed it.
+  if [ "$APPLE_SILICON" = 0 ] && csrutil status 2>/dev/null | grep -q disabled; then
+    die "Wine could not start. System Integrity Protection is switched off on this Mac, which can cause this. Apple explains how to switch it on again."
+  fi
+  die "The Windows side could not be created."
+fi
 tell "percent 50"
 {
   printf 'REGEDIT4\n\n'

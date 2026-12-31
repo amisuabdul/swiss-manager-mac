@@ -26,6 +26,25 @@ trap finish EXIT
 mkdir "$HOME/self"
 ./mac-app/build/Starter --self-test "$HOME/self"
 
+mkdir "$HOME/pdf"
+tar -xJf pdf-printing/ghostscript.tar.xz -C "$HOME/pdf"; cp pdf-printing/print-to-pdf "$HOME/pdf/"
+print_page() {   # path of print-to-pdf
+  rm -rf "$HOME/Swiss-Manager/Printed"
+  printf '%%!PS-Adobe-3.0\n%%%%Title: (Pairings M\\374ller)\n%%%%EndComments\n/Helvetica findfont 20 scalefont setfont 72 700 moveto (Round 1) show showpage\n' |
+    SMM_PRINT_NO_OPEN=1 "$1"
+  for f in "$HOME/Swiss-Manager/Printed/Pairings Müller "*.pdf; do [ "$(head -c 4 "$f")" = "%PDF" ]; done
+}
+print_page "$HOME/pdf/print-to-pdf"
+echo "pass  a page became a PDF"
+
+# GitHub's Intel Macs run with System Integrity Protection off. Wine 11 cannot
+# start there. Real Intel Macs have it on, so this says nothing about them.
+if [ "$(uname -m)" = x86_64 ] && csrutil status | grep -q disabled; then
+  echo "NOT TESTED  Wine, because System Integrity Protection is off on this Intel machine"
+  echo "::warning::Wine was not tested on this Intel machine: System Integrity Protection is off"
+  exit 0
+fi
+
 # Setup runs up to the point where it would install Swiss-Manager, and gets a
 # file that isn't a program. It must refuse it and say so.
 echo "not a program" >"$HOME/none.exe"
@@ -42,10 +61,8 @@ for i in $(seq 1 20); do
 done
 echo "pass  32-bit program, 20 runs: ${LINE//$'\r'/}"
 
-printf '%%!PS-Adobe-3.0\n%%%%Title: (Pairings M\\374ller)\n%%%%EndComments\n/Helvetica findfont 20 scalefont setfont 72 700 moveto (Round 1) show showpage\n' |
-  SMM_PRINT_NO_OPEN=1 "$SUPPORT/pdf-printing/print-to-pdf"
-for f in "$HOME/Swiss-Manager/Printed/Pairings Müller "*.pdf; do [ "$(head -c 4 "$f")" = "%PDF" ]; done
-echo "pass  a page became a PDF"
+print_page "$SUPPORT/pdf-printing/print-to-pdf"
+echo "pass  the installed converter works too"
 
 ./uninstall.sh --purge
 [ ! -e "$SUPPORT" ] && [ -d "$HOME/Swiss-Manager/Printed" ]

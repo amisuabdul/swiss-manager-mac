@@ -29,7 +29,7 @@ Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open s
 
 ## Before you rely on it
 
-It has been tested by hand on **one Mac**: a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17. Intel Macs and other macOS versions are only checked automatically, without Swiss-Manager. Nobody has run a real tournament with it yet. [The full list is here.](TESTED.md)
+It has been tested by hand on **one Mac**: a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17. macOS 15 and 26 on Apple chips are only checked automatically, without Swiss-Manager. **Intel Macs are not known to work yet.** Nobody has run a real tournament with it yet. [The full list is here.](TESTED.md)
 
 Try your whole tournament day first, and keep a Windows PC or another fallback nearby for your first event.
 

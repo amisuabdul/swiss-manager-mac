@@ -7,12 +7,14 @@ Swiss-Manager for Mac, version 1.0.0. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 - Installs Swiss-Manager on a Mac without Terminal or Windows, and updates, repairs and removes it
 - Carries on after a lost connection, and puts everything back if something fails
 - Keeps your licence activation during repairs and updates
-- Prints to PDF on Apple and Intel chips, with a window to print, copy as a picture or share
+- Prints to PDF, with a window to print, copy as a picture or share
 - A pawn in the menu bar: tournament check, earlier copies, a second copy on a USB stick or iCloud Drive, bigger text, language, going back a version, and reporting a problem
 
 **Tested by hand** on a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17.
 
-**Not tested yet:** Swiss-Manager on Intel Macs and other macOS versions, a real tournament with the full version, uploading to chess-results.com, printing on paper and a real projector. Try your whole tournament day before you rely on it, and keep a fallback nearby. [Full list](https://github.com/amisuabdul/swiss-manager-mac/blob/main/TESTED.md)
+**Not known to work yet:** Macs with an Intel chip. Wine did not start on GitHub's Intel test machines, which have a macOS protection switched off that normal Macs have on. If you have an Intel Mac, please tell us how it goes.
+
+**Not tested yet:** Swiss-Manager on other macOS versions, a real tournament with the full version, uploading to chess-results.com, printing on paper and a real projector. Try your whole tournament day before you rely on it, and keep a fallback nearby. [Full list](https://github.com/amisuabdul/swiss-manager-mac/blob/main/TESTED.md)
 
 **Had the test version?** Quit Swiss-Manager, open the new Setup and click **Repair**. Your tournaments and your licence stay.
 

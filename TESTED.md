@@ -8,9 +8,11 @@
 | --- | --- | --- | --- |
 | MacBook Pro, M1 Pro | 27 | 15.0.0.17 | Works |
 | Other Macs with an Apple chip | | | Not tested by a person |
-| Macs with an Intel chip | | | Not tested by a person |
+| Macs with an Intel chip | | | **Not known to work.** Not tested by a person, see below |
 
-GitHub's own Macs check every change automatically, with Apple and Intel chips and several macOS versions: Wine starts, the Windows side is made, a small Windows program runs 20 times, and a page becomes a PDF. They don't install Swiss-Manager. [See the latest results](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml).
+GitHub's own Macs check every change automatically. With an Apple chip and macOS 15, 26 and 27: Wine starts, the Windows side is made, a small Windows program runs 20 times, and a page becomes a PDF. They don't install Swiss-Manager. [See the latest results](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml).
+
+**Intel:** on GitHub's Intel Macs the app's own checks and PDF printing pass, but Wine doesn't start. Those machines run with macOS's System Integrity Protection switched off. [Somebody else had the same fault](https://github.com/Gcenx/macOS_Wine_builds/issues/111), and it went away when they switched the protection on, as it is on every normal Mac. So it may well work on yours, but nobody has confirmed it. If you have an Intel Mac, your report is the most useful one of all.
 
 ## Tried on the M1 Pro
 
