@@ -1,10 +1,16 @@
 # Swiss-Manager for Mac (unofficial)
 
-Run the Windows version of Swiss-Manager on a Mac, Apple Silicon or Intel.
+Run the Windows version of Swiss-Manager on a Mac.
+
+> **Not released yet.** This is still being tested, and there is no installer to download so far. Do not use it for a real tournament.
+>
+> **Tested on:** one Mac with an Apple chip (M1 Pro) and macOS 27, with Swiss-Manager 15.0.0.17 in demo mode. Not tested yet: Intel Macs, other macOS versions, entering a licence key, uploading to chess-results.com and printing straight to a printer.
 
 > **Disclaimer:** this is an unofficial community project. It is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; they are downloaded from swiss-manager.at during setup. Please do not ask the Swiss-Manager author for help with this wrapper.
 
 ## Install (no Terminal needed)
+
+*These steps are for the first release, which is not out yet.*
 
 You need an administrator account on the Mac, an internet connection and a few GB of free space.
 
