@@ -1,0 +1,7 @@
+{
+  "name": "swiss-manager-mac-docs",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vitepress dev", "build": "vitepress build" },
+  "devDependencies": { "vitepress": "1.6.4" }
+}

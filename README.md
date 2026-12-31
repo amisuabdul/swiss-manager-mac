@@ -1,5 +1,5 @@
 <div align="center">
-<img src="docs/icon.png" width="112" alt="">
+<img src="docs/public/icon.png" width="112" alt="">
 
 # Swiss-Manager for Mac
 
@@ -7,12 +7,12 @@ Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open s
 
 **Made by Amisu Abdulsemiu Omotoyosi**
 
-[**Download for Mac**](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
+[**Download for Mac**](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [Documentation](https://amisuabdul.github.io/swiss-manager-mac/guide/install) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
 
 [![Checks](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml/badge.svg)](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml)
 </div>
 
-![The Setup window](docs/setup.png)
+![The Setup window](docs/public/setup.png)
 
 > **Unofficial.** This project is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; Setup downloads them from swiss-manager.at. Please don't ask the author of Swiss-Manager for help with this Mac version.
 
@@ -25,7 +25,7 @@ Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open s
 
 | After printing | Tournament check |
 | --- | --- |
-| ![Print window](docs/print.png) | ![Tournament check window](docs/check.png) |
+| ![Print window](docs/public/print.png) | ![Tournament check window](docs/public/check.png) |
 
 ## Before you rely on it
 
@@ -73,16 +73,7 @@ In the **Swiss-Manager** folder in your home folder. In Swiss-Manager's own file
 
 **Try this first:** open **Swiss-Manager Setup** from Applications and click **Repair**. Your tournaments and your licence stay.
 
-<details><summary>More answers</summary>
-
-- **The FIDE pairing engine:** choose **FIDE (Gacrux engine)**. It is built in. JaVaFo was switched off by Swiss-Manager itself in build 15.0.0.17 (see its [change list](https://swiss-manager.at/downloadhist.aspx?lan=1)).
-- **chess-results.com upload:** upload a test tournament first. If it fails, check your internet connection and your rights on chess-results.com, and report the exact message.
-- **Setup says that the version is newer than the tested one:** it will probably work, but don't try it right before a tournament. You can go back with the pawn's **Settings > Go back a version**.
-- **Text too small:** the pawn's **Settings** have three sizes.
-- **Future macOS:** on Apple chips this needs Rosetta 2. Apple has said that general Rosetta support ends after macOS 27, so wait and check here before you install macOS 28.
-- **Log file:** `~/Library/Logs/SwissManagerMac.log`
-
-</details>
+More answers: [Fix a problem](https://amisuabdul.github.io/swiss-manager-mac/help/troubleshooting) · [Setup messages](https://amisuabdul.github.io/swiss-manager-mac/help/messages) · [Questions](https://amisuabdul.github.io/swiss-manager-mac/help/questions)
 
 ## Remove it
 

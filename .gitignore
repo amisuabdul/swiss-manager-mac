@@ -8,3 +8,6 @@ pdf-printing/.downloads/
 pdf-printing/ghostscript*.tar.xz
 mac-app/build/
 sources/.downloads/
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
