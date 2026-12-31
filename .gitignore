@@ -6,3 +6,4 @@ dist/
 .DS_Store
 pdf-printing/.downloads/
 pdf-printing/ghostscript-arm64.tar.xz
+sources/.downloads/

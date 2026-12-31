@@ -15,6 +15,7 @@ cp install.sh uninstall.sh "$SETUP/Resources/"
 cp -R wine-patch setup-ui "$SETUP/Resources/"
 [ -f pdf-printing/ghostscript-arm64.tar.xz ] || { echo "Run ./pdf-printing/build.sh first." >&2; exit 1; }
 mkdir "$SETUP/Resources/pdf-printing"
+cp -R pdf-printing/licences "$SETUP/Resources/pdf-printing/"
 cp pdf-printing/{README.md,build.sh,parts.txt,print-to-pdf,ghostscript-arm64.tar.xz} "$SETUP/Resources/pdf-printing/"
 chmod +x "$SETUP/Resources/"*.sh
 

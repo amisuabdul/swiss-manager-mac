@@ -29,7 +29,8 @@ while IFS='|' read -r name _; do
   find "$WORK/x/$name" -maxdepth 2 -type f \( -iname 'LICEN*' -o -iname 'COPYING*' -o -iname 'COPYRIGHT*' \) \
     -exec cp {} "$OUT/licences/$name/" \;
 done <"$WORK/parts"
-cp parts.txt "$OUT/licences/"
+# Full licence texts that the packages only mention.
+cp parts.txt licences/*.txt "$OUT/licences/"
 
 # Copy the program and only the libraries it uses, and make them find each other
 # inside this folder instead of in /opt/homebrew.

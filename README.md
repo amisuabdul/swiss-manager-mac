@@ -96,10 +96,11 @@ If an earlier version of this setup kept your tournaments in the Mac's **Documen
     ./install.sh --update         # download Swiss-Manager again and update it
     ./pdf-printing/build.sh       # build the PDF converter; run this before the other two
     ./build-release.sh            # build the .dmg (on macOS)
+    ./sources/get-sources.sh      # collect the source code to publish with it
     ./uninstall.sh                # remove; asks before deleting data
 
 Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. The app icon is read from the installed Swiss-Manager; no Swiss-Manager file is included here.
 
 ## Licence
 
-MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. The PDF converter is Ghostscript, which uses the GNU AGPL 3 or later (see [pdf-printing](pdf-printing/README.md)). Swiss-Manager and Wine keep their own licences.
+MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. The PDF converter is Ghostscript, which uses the GNU AGPL 3 or later (see [pdf-printing](pdf-printing/README.md)). The source code of both is in **Swiss-Manager-Mac-Sources.tar**, next to the installer on the Releases page. Swiss-Manager and Wine keep their own licences.
