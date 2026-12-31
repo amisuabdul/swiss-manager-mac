@@ -16,23 +16,30 @@ STOCK_SHA256="cbbf4d054d5488e19d82ea24e7c280c3408ee43b00fce708d1b559acada9d21e"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PATCH="$HERE/wine-patch/wow64cpu.dll"
 PDF_SRC="$HERE/pdf-printing"
+UI="$HERE/setup-ui"
 WINE_BASE="https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VER"
 SM_PAGE="https://swiss-manager.at/download.aspx?lan=1"
 SM_DIRECT="https://swiss-manager.at/unload/SwissManagerUniCodeSetup.exe"
+# The exact file this project was tested with. Before changing it: test the new
+# version, and check that the file is signed by Dipl.-Ing. Heinz Herzog.
+SM_VER="15.0.0.17"
+SM_SHA256="e9b5eee4536107b6889149b7c9c59ab1e1f808e8cdd5d807e7c3d05a2e674003"
+ROSETTA_TERMS="https://www.apple.com/legal/sla/"
 APPS="${SMM_APPS_DIR:-/Applications}"   # override only for testing
 
-GUI=0; INSTALLER=""; WITH_BREW=0
+GUI=0; INSTALLER=""; UPDATE=0; ALLOW_UNTESTED=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --gui) GUI=1 ;;
     --installer) INSTALLER="${2:?--installer needs a file path}"; shift ;;
-    --with-homebrew) WITH_BREW=1 ;;
+    --update) UPDATE=1 ;;
+    --allow-untested) ALLOW_UNTESTED=1 ;;
     -h|--help) cat <<'HELP'
 Usage: ./install.sh [options]
   --installer FILE   use a SwissManagerUniCodeSetup.exe you downloaded yourself
-                     (also the way to update an existing installation)
-  --with-homebrew    install Homebrew without asking, if it is missing
-  --gui              show dialogs instead of Terminal text (used by the .pkg)
+  --update           download Swiss-Manager again and install it over the old one
+  --allow-untested   do not ask when the Swiss-Manager version is not the tested one
+  --gui              show windows instead of Terminal text (used by the .pkg)
 HELP
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -49,20 +56,60 @@ fi
 
 mkdir -p "$SUPPORT" "$(dirname "$LOG")"
 
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/smm.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+STATUS="$TMP/status"
+
+# progress PERCENT TEXT [CAN_CANCEL]: what the progress window shows.
+progress() {
+  [ "$GUI" = 1 ] || return 0
+  printf '%s\n%s\n%s\n' "$1" "$2" "${3:-0}" >"$STATUS.new" && mv -f "$STATUS.new" "$STATUS"
+}
 say() {
-  echo "==> $1" | tee -a "$LOG"
-  if [ "$GUI" = 1 ]; then
-    osascript -e "display notification \"$1\" with title \"Swiss-Manager Setup\"" >/dev/null 2>&1 || true
-  fi
+  echo "==> $1" >>"$LOG"
+  if [ "$GUI" = 1 ]; then progress "${2:--1}" "$1..."; else echo "==> $1"; fi
+}
+# dialog TEXT BUTTON... : shows a window and prints the clicked button. The first
+# button is the safe one: Escape and any error count as that one.
+dialog() {
+  osascript - "$@" 2>/dev/null <<'AS' || printf '%s\n' "$2"
+on run argv
+  set theButtons to items 2 thru -1 of argv
+  activate
+  if (count of theButtons) is 1 then
+    display dialog (item 1 of argv) with title "Swiss-Manager Setup" buttons theButtons default button 1
+  else
+    display dialog (item 1 of argv) with title "Swiss-Manager Setup" buttons theButtons cancel button 1
+  end if
+  return button returned of result
+end run
+AS
 }
 alert() {
+  if [ "$GUI" = 1 ]; then dialog "$1" "OK" >/dev/null; else echo "$1"; fi
+}
+# ask QUESTION YES_BUTTON : succeeds only after a clear yes.
+ask() {
+  local reply=""
   if [ "$GUI" = 1 ]; then
-    osascript -e "display dialog \"$1\" with title \"Swiss-Manager Setup\" buttons {\"OK\"} default button 1" >/dev/null 2>&1 || true
+    [ "$(dialog "$1" "Cancel" "$2")" = "$2" ]
+  elif [ -t 0 ]; then
+    echo "$1"
+    read -r -p "$2? [y/N] " reply || reply=""
+    case "$reply" in [Yy]*) return 0 ;; *) return 1 ;; esac
   else
     echo "$1"
+    return 1
   fi
 }
 die() { echo "ERROR: $1" >>"$LOG"; alert "Setup failed: $1 (Details are in Library/Logs/SwissManagerMac.log)"; exit 1; }
+stop() { echo "Stopped by the user." >>"$LOG"; [ "$GUI" = 1 ] || echo "Setup was stopped."; exit 0; }
+# People send this log to others, so take the user's name out of it.
+tidy_log() {
+  local me; me="$(id -un)"
+  [ -f "$LOG" ] || return 0
+  LC_ALL=C sed -E -e "s|$HOME|~|g" -e "s#([Uu]sers[\\\\/]+)$me#\\1~#g" "$LOG" >"$TMP/log" && cat "$TMP/log" >"$LOG"
+}
 
 # One setup at a time; always remove temporary downloads.
 # The lock is a link whose target is our process id, so one left behind by a
@@ -76,8 +123,14 @@ if ! ln -s "$$" "$LOCK" 2>/dev/null; then
   rm -rf "$LOCK"
   ln -s "$$" "$LOCK" 2>/dev/null || die "Setup is already running."
 fi
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/smm.XXXXXX")"
-trap 'rm -rf "$TMP" "$LOCK"' EXIT
+CURL_PID=""
+cleanup() {
+  if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null || true; fi
+  tidy_log || true
+  rm -rf "$TMP" "$LOCK"   # the progress window closes when its file is gone
+}
+trap cleanup EXIT
+trap stop TERM INT
 trap 'die "A step stopped unexpectedly (line $LINENO)."' ERR
 
 # Changing Wine or the program while it is open could damage unsaved work.
@@ -86,16 +139,66 @@ if pgrep -u "$(id -u)" -f 'SwissManager\.exe' >/dev/null; then
 fi
 
 if [ "$GUI" = 1 ]; then
-  alert "Setup will now download Wine and Swiss-Manager (about 200 MB). This can take several minutes, and no window is shown while it works. You will see a message when it is ready. Click OK to start."
+  if [ -f "$SUPPORT/exe-path" ] && [ -z "$INSTALLER" ]; then
+    case "$(dialog "Swiss-Manager is already installed. Your tournaments are kept.
+
+Update: download Swiss-Manager from swiss-manager.at again and install it over the old version.
+Repair: check the installation and fix what is missing." "Cancel" "Repair" "Update")" in
+      Update) UPDATE=1 ;;
+      Repair) ;;
+      *) stop ;;
+    esac
+  else
+    ask "Setup will download Wine and Swiss-Manager (about 200 MB) and install them. This can take several minutes. A window shows the progress." "Start" || stop
+  fi
+  progress -1 "Starting..."
+  ICON="$(find "$HERE" -maxdepth 1 -name '*.icns' | head -n 1)"
+  osascript -l JavaScript "$UI/progress.js" "$STATUS" "$$" "$ICON" >>"$LOG" 2>&1 &
 fi
 
-fetch() { curl -fsSL --retry 3 --connect-timeout 30 -o "$2" "$1" >>"$LOG" 2>&1; }
+# fetch URL FILE [FROM TO TEXT] : download, moving the progress bar between two
+# percentages. The user can cancel meanwhile.
+fetch() {
+  local total=0 have rc=0 from="${3:-0}" to="${4:-0}" text="${5:-Downloading}"
+  if [ "$GUI" = 1 ]; then
+    total="$(curl -fsSIL --connect-timeout 30 "$1" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}' || echo 0)"
+  fi
+  curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 -o "$2" "$1" >>"$LOG" 2>&1 &
+  CURL_PID=$!
+  while [ "$GUI" = 1 ] && kill -0 "$CURL_PID" 2>/dev/null; do
+    have="$(stat -f %z "$2" 2>/dev/null || echo 0)"
+    if [ "$total" -gt 0 ]; then
+      progress $((from + (to - from) * have / total)) "$text ($((have / 1000000)) of $((total / 1000000)) MB)" 1
+    else
+      progress -1 "$text" 1
+    fi
+    sleep 0.5
+  done
+  wait "$CURL_PID" || rc=$?
+  CURL_PID=""
+  return "$rc"
+}
 
 # 1. Architecture and Rosetta 2. hw.optional.arm64 is correct even inside Rosetta.
 if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = "1" ]; then
   APPLE_SILICON=1
   say "Apple Silicon Mac detected"
   if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+    TERMS="Swiss-Manager needs Rosetta 2, a free Apple component that is not on this Mac yet. Apple's software licence applies to it:
+$ROSETTA_TERMS
+
+Click Agree if you accept Apple's licence. Setup then installs Rosetta 2."
+    if [ "$GUI" = 1 ]; then
+      while :; do
+        case "$(dialog "$TERMS" "Cancel" "Read Licence" "Agree")" in
+          Agree) break ;;
+          "Read Licence") open "$ROSETTA_TERMS" ;;
+          *) stop ;;
+        esac
+      done
+    else
+      ask "$TERMS" "Agree" || die "Rosetta 2 is needed. Run setup again in Terminal and accept Apple's licence."
+    fi
     say "Installing Rosetta 2"
     softwareupdate --install-rosetta --agree-to-license >>"$LOG" 2>&1 || die "Rosetta 2 could not be installed."
   fi
@@ -104,35 +207,15 @@ else
   say "Intel Mac detected"
 fi
 
-# 2. Homebrew is optional: it only provides icoutils, which extracts the
-#    program's own icon. Without it a drawn chessboard icon is used.
-BREW=""
-for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$b" ]; then BREW="$b"; break; fi
-done
-if [ -z "$BREW" ] && [ "$WITH_BREW" = 0 ] && [ "$GUI" = 0 ] && [ -t 0 ]; then
-  echo "Homebrew is not installed. It is optional, and only used for the original app icon."
-  read -r -p "Install Homebrew now? [y/N] " REPLY || REPLY=""
-  case "$REPLY" in [Yy]*) WITH_BREW=1 ;; esac
-fi
-if [ -z "$BREW" ] && [ "$WITH_BREW" = 1 ] && [ "$GUI" = 0 ]; then
-  say "Installing Homebrew (it may ask for your password)"
-  fetch https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh "$TMP/brew.sh"
-  /bin/bash "$TMP/brew.sh"
-  for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-    if [ -x "$b" ]; then BREW="$b"; break; fi
-  done
-fi
-if [ -z "$BREW" ]; then say "Homebrew not found (not required)"; fi
-
-# 3. Wine. Homebrew disabled its Wine casks on 2026-09-01, so fetch the
-#    same Gcenx build directly and verify its checksum.
+# 2. Wine. Homebrew disabled its Wine casks on 2026-09-01, so fetch the same
+#    Gcenx build directly and verify its checksum.
 WINEBIN="$WINE_APP/Contents/Resources/wine/bin"
 if [ ! -x "$WINEBIN/wine" ]; then
-  say "Downloading Wine (large file, please wait)"
-  fetch "$WINE_BASE/wine-stable-$WINE_VER-macos-x64.tar.xz" "$TMP/wine.tar.xz" ||
-    fetch "$WINE_BASE/wine-stable-$WINE_VER-osx64.tar.xz" "$TMP/wine.tar.xz" ||
+  say "Downloading Wine" 2
+  fetch "$WINE_BASE/wine-stable-$WINE_VER-macos-x64.tar.xz" "$TMP/wine.tar.xz" 2 60 "Downloading Wine" ||
+    fetch "$WINE_BASE/wine-stable-$WINE_VER-osx64.tar.xz" "$TMP/wine.tar.xz" 2 60 "Downloading Wine" ||
     die "Could not download Wine."
+  say "Unpacking Wine" 62
   echo "$WINE_SHA256  $TMP/wine.tar.xz" | shasum -a 256 -c - >>"$LOG" 2>&1 || die "Wine checksum mismatch."
   tar -xJf "$TMP/wine.tar.xz" -C "$TMP"
   rm -rf "$WINE_APP"
@@ -140,7 +223,7 @@ if [ ! -x "$WINEBIN/wine" ]; then
   xattr -dr com.apple.quarantine "$WINE_APP" 2>/dev/null || true
 fi
 
-# 3b. Rosetta 2 fix. Without it Swiss-Manager closes seconds after opening on
+# 3. Rosetta 2 fix. Without it Swiss-Manager closes seconds after opening on
 #     Apple Silicon, because Rosetta mishandles a 32-bit to 64-bit switch.
 sha256() { shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'; }
 if [ "$APPLE_SILICON" = 1 ]; then
@@ -163,7 +246,7 @@ export WINEPREFIX="$PREFIX" WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0
 wine_() { "$WINEBIN/wine" "$@" >>"$LOG" 2>&1; }
 
 # 4. Dedicated prefix in Windows 10 mode.
-say "Preparing the Windows environment"
+say "Preparing the Windows environment" 70
 wine_ wineboot -u || die "Could not create the Wine prefix."
 wine_ winecfg -v win10
 "$WINEBIN/wineserver" -w
@@ -316,17 +399,34 @@ find_exe() {
   find "$PREFIX/drive_c" -type f -iname 'swissmanager*.exe' \
     ! -iname '*setup*' ! -iname '*help*' ! -iname 'unins*' 2>/dev/null | head -n 1
 }
-if [ -z "$(find_exe)" ] || [ -n "$INSTALLER" ]; then
+# An unknown file may be a newer version, or damaged. The user decides.
+check_version() {
+  if [ "$(sha256 "$1")" = "$SM_SHA256" ]; then return 0; fi
+  echo "Swiss-Manager file is not the tested one: $(sha256 "$1")" >>"$LOG"
+  [ "$ALLOW_UNTESTED" = 1 ] ||
+    ask "This is not the version of Swiss-Manager that this project was tested with ($SM_VER). It is probably newer. It may not work properly on a Mac.
+
+If you are not sure, or have a tournament soon, click Cancel." "Install Anyway"
+}
+choose_file() {
+  osascript -e 'activate' -e 'POSIX path of (choose file with prompt "Choose the Swiss-Manager setup file you downloaded" of type {"exe"})' 2>/dev/null
+}
+if [ -z "$(find_exe)" ] || [ -n "$INSTALLER" ] || [ "$UPDATE" = 1 ]; then
   if [ -z "$INSTALLER" ]; then
-    say "Downloading Swiss-Manager from swiss-manager.at"
+    say "Downloading Swiss-Manager" 80
     LINK="$(curl -fsSL "$SM_PAGE" 2>>"$LOG" | grep -oE 'unload/SwissManagerUniCodeSetup\.exe[^"'"'"' <]*' | head -n 1 || true)"
     URL="$SM_DIRECT"
     if [ -n "$LINK" ]; then URL="https://swiss-manager.at/$LINK"; fi
     INSTALLER="$TMP/SwissManagerUniCodeSetup.exe"
-    fetch "$URL" "$INSTALLER" || die "Could not download Swiss-Manager. Download it yourself and use --installer."
+    if ! fetch "$URL" "$INSTALLER" 80 90 "Downloading Swiss-Manager"; then
+      if [ "$GUI" = 0 ]; then die "Could not download Swiss-Manager. Download it yourself and use --installer."; fi
+      ask "Swiss-Manager could not be downloaded. You can download it yourself from swiss-manager.at, then choose the file here." "Choose File" || stop
+      INSTALLER="$(choose_file)" || stop
+    fi
   fi
   [ "$(head -c 2 "$INSTALLER")" = "MZ" ] || die "That file is not a Windows program."
-  alert "The Swiss-Manager installer will now open. Click through it and keep the suggested folder."
+  check_version "$INSTALLER" || stop
+  say "Click through the Swiss-Manager installer and keep the suggested folder" 90
   # No "wineserver -w" here: the installer may offer to start Swiss-Manager, and
   # setup would then wait until the user quits it.
   wine_ "$INSTALLER" || die "The Swiss-Manager installer did not finish."
@@ -338,7 +438,7 @@ printf '%s\n' "$EXE" >"$SUPPORT/exe-path"
 # 7. The macOS app.
 if [ ! -w "$APPS" ]; then APPS="$HOME/Applications"; mkdir -p "$APPS"; fi
 APP="$APPS/Swiss-Manager.app"
-say "Creating Swiss-Manager.app"
+say "Creating Swiss-Manager.app" 95
 NEW="$TMP/Swiss-Manager.app"
 mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources"
 
@@ -394,6 +494,13 @@ if [ "$(stat -f %z "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then mv -f "$LO
 export CFProcessPath="$APP_BIN"
 nohup "$WINE" "$EXE" >>"$LOG" 2>&1 </dev/null &
 STARTED=$!
+# People send this log to others: when the program closes, take the user's name out.
+tidy_log() {
+  local new="$LOG.new"
+  LC_ALL=C sed -E -e "s|$HOME|~|g" -e "s#([Uu]sers[\\\\/]+)$(id -un)#\\1~#g" "$LOG" >"$new" && cat "$new" >"$LOG"
+  rm -f "$new"
+}
+(while kill -0 "$STARTED" 2>/dev/null; do sleep 2; done; tidy_log) >/dev/null 2>&1 </dev/null &
 # Stay until its window exists, so that an impatient second click does not open
 # it twice. Then bring the window to the front and leave.
 for _ in $(seq 1 45); do
@@ -403,77 +510,20 @@ done
 LAUNCH
 chmod +x "$NEW/Contents/MacOS/launch.sh"
 
-# Icon. macOS's sips misreads the program's 16-colour icon (it comes out almost
-# white), so icotool decodes it. The drawing below runs in JavaScript for
-# Automation, which every Mac has. It enlarges the small original without blur,
-# or draws a plain chessboard when no original is available.
-cat >"$TMP/icon.js" <<'JXA'
-ObjC.import('AppKit');
-function run(argv) {
-  const outDir = argv[0], src = argv[1];
-  const art = src ? $.NSImage.alloc.initWithContentsOfFile(src) : null;
-  const grey = (w) => $.NSColor.colorWithCalibratedWhiteAlpha(w, 1).setFill;
-  [[16, 1], [16, 2], [32, 1], [32, 2], [128, 1], [128, 2], [256, 1], [256, 2], [512, 1], [512, 2]].forEach(([pt, scale]) => {
-    const n = pt * scale;
-    const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
-      null, n, n, 8, 4, true, false, $.NSCalibratedRGBColorSpace, 0, 0);
-    $.NSGraphicsContext.saveGraphicsState;
-    const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
-    $.NSGraphicsContext.setCurrentContext(ctx);
-    // White rounded tile with the usual macOS margin.
-    const m = Math.round(n * 0.1), w = n - 2 * m;
-    $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(m, m, w, w), w * 0.22, w * 0.22).addClip;
-    if (art) grey(1); else $.NSColor.colorWithCalibratedRedGreenBlueAlpha(0.93, 0.9, 0.8, 1).setFill;
-    $.NSRectFill($.NSMakeRect(m, m, w, w));
-    if (art) {
-      ctx.setImageInterpolation(n > 32 ? $.NSImageInterpolationNone : $.NSImageInterpolationHigh);
-      art.drawInRectFromRectOperationFraction($.NSMakeRect(m, m, w, w), $.NSZeroRect, $.NSCompositingOperationSourceOver, 1);
-    } else {
-      $.NSColor.colorWithCalibratedRedGreenBlueAlpha(0.18, 0.36, 0.3, 1).setFill;
-      const c = w / 4;
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++)
-        if ((x + y) % 2 === 0) $.NSRectFill($.NSMakeRect(m + x * c, m + y * c, c, c));
-    }
-    $.NSGraphicsContext.restoreGraphicsState;
-    const name = 'icon_' + pt + 'x' + pt + (scale === 2 ? '@2x' : '') + '.png';
-    rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $()).writeToFileAtomically(outDir + '/' + name, true);
-  });
-}
-JXA
-
-# Prints the path of the largest icon picture inside the program.
-extract_icon() {
-  local bin
-  bin="$(dirname "$(command -v wrestool || echo /none/wrestool)")"
-  if [ ! -x "$bin/wrestool" ]; then
-    [ -n "$BREW" ] || return 1
-    bin="$("$BREW" --prefix)/bin"
-    if [ ! -x "$bin/wrestool" ]; then
-      HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 NONINTERACTIVE=1 \
-        "$BREW" install icoutils >>"$LOG" 2>&1 </dev/null || return 1
-    fi
-  fi
-  mkdir -p "$TMP/ico"
-  "$bin/wrestool" -x -t 14 "$EXE" >"$TMP/app.ico" 2>>"$LOG" || return 1
-  "$bin/icotool" -x -o "$TMP/ico" "$TMP/app.ico" >>"$LOG" 2>&1 || return 1
-  # Names look like app_1_32x32x4.png: sort by width, then by colour depth.
-  local best
-  best="$(find "$TMP/ico" -name '*.png' | sed -E 's/^(.*_([0-9]+)x[0-9]+x([0-9]+)\.png)$/\2 \3 \1/' | sort -k1,1n -k2,2n | tail -n 1 | cut -d' ' -f3-)"
-  [ -f "$best" ] && printf '%s\n' "$best"
-}
+# Icon: read from the installed program, or a plain chessboard if that fails.
 make_icon() {
   rm -rf "$TMP/AppIcon.iconset"
   mkdir -p "$TMP/AppIcon.iconset"
-  osascript -l JavaScript "$TMP/icon.js" "$TMP/AppIcon.iconset" "$1" >>"$LOG" 2>&1 || return 1
+  osascript -l JavaScript "$UI/icon.js" "$TMP/AppIcon.iconset" "$@" >>"$LOG" 2>&1 || return 1
   iconutil -c icns "$TMP/AppIcon.iconset" -o "$NEW/Contents/Resources/AppIcon.icns" >>"$LOG" 2>&1
 }
-ART="$(extract_icon || true)"
-make_icon "$ART" || make_icon "" ||
+make_icon "$EXE" || make_icon ||
   cp /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns \
     "$NEW/Contents/Resources/AppIcon.icns" 2>/dev/null || true
 
 rm -rf "$APP" || die "The old Swiss-Manager.app could not be replaced."
 mv "$NEW" "$APP"
 touch "$APP"
-say "Finished"
+echo "==> Finished" >>"$LOG"
+rm -f "$STATUS"
 alert "Swiss-Manager is ready. Open it from Applications or Spotlight.$PDF_NOTE"

@@ -10,7 +10,9 @@ You need an administrator account on the Mac, an internet connection and a few G
 
 1. Download **Swiss-Manager-Mac-Installer.dmg** from this project's Releases page and double-click it.
 2. Double-click **Install Swiss-Manager.pkg** and follow the steps.
-3. Click **OK** when Setup says it is about to download Wine and Swiss-Manager. This can take several minutes, with no window on screen. When the Swiss-Manager installer window appears, click through it and keep the suggested folder.
+3. Click **Start** in the Setup window. A progress bar shows the downloads.
+4. On an Apple Silicon Mac without Rosetta 2, Setup shows a link to Apple's licence. It installs Rosetta 2 only if you click **Agree**.
+5. When the Swiss-Manager installer opens, click through it and keep the suggested folder.
 
 When you see "Swiss-Manager is ready", open **Swiss-Manager** from Applications or Spotlight.
 
@@ -68,17 +70,15 @@ If an earlier version of this setup kept your tournaments in the Mac's **Documen
 
 **chess-results.com upload.** Check your internet connection, any VPN or firewall, and your upload rights on chess-results. Upload a test tournament first. If it still fails, note the exact error message.
 
-**Updating Swiss-Manager.** Download the new setup file from swiss-manager.at and run, in Terminal:
+**Updating Swiss-Manager.** Quit Swiss-Manager, open **Swiss-Manager Setup** from Applications and click **Update**. Your tournaments are kept. If the download fails, Setup lets you choose a file that you downloaded yourself.
 
-    ./install.sh --installer ~/Downloads/SwissManagerUniCodeSetup.exe
-
-The same option helps if the automatic download fails.
+**"This is not the version that this project was tested with."** Swiss-Manager was probably updated since this project was last tested (with version 15.0.0.17). Click **Cancel** to change nothing, or **Install Anyway** to try it. Do not try it shortly before a tournament.
 
 **"Swiss-Manager is open" during setup.** Save your tournament and quit Swiss-Manager, then run setup again.
 
-**Run setup again.** Open **Swiss-Manager Setup** from Applications. Finished steps are skipped and your tournaments are kept.
+**Run setup again.** Open **Swiss-Manager Setup** from Applications and click **Repair**. Finished steps are skipped and your tournaments are kept.
 
-**Log file:** `~/Library/Logs/SwissManagerMac.log`. Attach it when reporting a problem.
+**Log file:** `~/Library/Logs/SwissManagerMac.log`. Attach it when reporting a problem. Your user name is replaced by `~` when Swiss-Manager or Setup closes.
 
 **Nothing seems to happen after a click.** The Dock icon appears together with the window, usually after about 5 seconds. The first start after an installation or update can take longer.
 
@@ -93,12 +93,12 @@ The same option helps if the automatic download fails.
 ## For developers
 
     ./install.sh                  # install from source
-    ./install.sh --with-homebrew  # install Homebrew without asking, for the original app icon
+    ./install.sh --update         # download Swiss-Manager again and update it
     ./pdf-printing/build.sh       # build the PDF converter; run this before the other two
     ./build-release.sh            # build the .dmg (on macOS)
     ./uninstall.sh                # remove; asks before deleting data
 
-Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. Homebrew is therefore optional: it only supplies `icoutils`, to extract the original icon. Without it, the app gets a plain chessboard icon.
+Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. The app icon is read from the installed Swiss-Manager; no Swiss-Manager file is included here.
 
 ## Licence
 

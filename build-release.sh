@@ -12,7 +12,7 @@ trap 'rm -rf "$WORK"' EXIT
 SETUP="$WORK/root/Applications/Swiss-Manager Setup.app/Contents"
 mkdir -p "$SETUP/MacOS" "$SETUP/Resources" "$WORK/scripts" "$WORK/dmg" dist
 cp install.sh uninstall.sh "$SETUP/Resources/"
-cp -R wine-patch "$SETUP/Resources/"
+cp -R wine-patch setup-ui "$SETUP/Resources/"
 [ -f pdf-printing/ghostscript-arm64.tar.xz ] || { echo "Run ./pdf-printing/build.sh first." >&2; exit 1; }
 mkdir "$SETUP/Resources/pdf-printing"
 cp pdf-printing/{README.md,build.sh,parts.txt,print-to-pdf,ghostscript-arm64.tar.xz} "$SETUP/Resources/pdf-printing/"
@@ -29,9 +29,17 @@ cat >"$SETUP/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>10.15</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>setup.sh</string>
+  <key>CFBundleIconFile</key><string>SetupIcon</string>
+  <!-- No Dock icon for the starter itself; the progress window has one. -->
+  <key>LSUIElement</key><true/>
   <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
 </dict></plist>
 PLIST
+
+# Our own icon: a plain chessboard.
+mkdir "$WORK/SetupIcon.iconset"
+osascript -l JavaScript setup-ui/icon.js "$WORK/SetupIcon.iconset"
+iconutil -c icns "$WORK/SetupIcon.iconset" -o "$SETUP/Resources/SetupIcon.icns"
 
 cat >"$SETUP/MacOS/setup.sh" <<'SH'
 #!/bin/bash
@@ -41,10 +49,8 @@ chmod +x "$SETUP/MacOS/setup.sh"
 
 cat >"$WORK/scripts/postinstall" <<'SH'
 #!/bin/bash
-# Runs as root: add Rosetta if needed, then start setup as the logged-in user.
-if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-  softwareupdate --install-rosetta --agree-to-license
-fi
+# Runs as root: start setup as the logged-in user. Setup asks before it installs
+# Rosetta.
 USER_NAME="$(stat -f %Su /dev/console)"
 if [ "$USER_NAME" != "root" ]; then
   launchctl asuser "$(id -u "$USER_NAME")" sudo -u "$USER_NAME" open "/Applications/Swiss-Manager Setup.app"
