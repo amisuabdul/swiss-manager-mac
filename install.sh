@@ -445,7 +445,8 @@ tell "percent 85"
 #    from there are copied. The originals are never changed or deleted.
 DATA="$HOME/Swiss-Manager"
 use_data_folder() {
-  local docs="$PREFIX/drive_c/users/$(id -un)/Documents" old part
+  local docs old part
+  docs="$PREFIX/drive_c/users/$(id -un)/Documents"
   mkdir -p "$DATA" || return 1
   if [ "$(readlink "$docs" || true)" = "$DATA" ]; then return 0; fi
   old="$docs/SwissManagerUniCode"

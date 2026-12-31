@@ -14,6 +14,7 @@ enum Project {
 enum Paths {
   static let home = FileManager.default.homeDirectoryForCurrentUser
   static let support = home.appendingPathComponent("Library/Application Support/SwissManagerMac")
+  static let apps = ProcessInfo.processInfo.environment["SMM_APPS_DIR"] ?? "/Applications"   // changed only for tests
   static let prefix = support.appendingPathComponent("prefix")
   static let previous = support.appendingPathComponent("previous-version")
   static let wineBin = support.appendingPathComponent("Wine Stable.app/Contents/Resources/wine/bin")

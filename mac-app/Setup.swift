@@ -336,7 +336,7 @@ struct Content: View {
     }
   }
   func openSwissManager() {
-    for folder in ["/Applications", Paths.home.path + "/Applications"] {
+    for folder in [Paths.apps, Paths.home.path + "/Applications"] {
       let app = URL(fileURLWithPath: folder + "/Swiss-Manager.app")
       if FileManager.default.fileExists(atPath: app.path) { NSWorkspace.shared.open(app); break }
     }
@@ -378,7 +378,7 @@ final class SetupApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     window.delegate = self
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
-    if Bundle.main.bundleURL.path != "/Applications/Swiss-Manager Setup.app" { DispatchQueue.global().async { self.keepCopy() } }
+    DispatchQueue.global().async { self.keepCopy() }
     checkForNewerSetup()
   }
   /// Keeps a copy in Applications, so that Update, Repair and Remove are there
@@ -386,7 +386,7 @@ final class SetupApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   /// this same app.
   func keepCopy() {
     let fm = FileManager.default, me = Bundle.main.bundleURL
-    let folder = fm.isWritableFile(atPath: "/Applications") ? URL(fileURLWithPath: "/Applications") : Paths.home.appendingPathComponent("Applications")
+    let folder = fm.isWritableFile(atPath: Paths.apps) ? URL(fileURLWithPath: Paths.apps) : Paths.home.appendingPathComponent("Applications")
     let target = folder.appendingPathComponent("Swiss-Manager Setup.app"), new = folder.appendingPathComponent(".Swiss-Manager Setup.new")
     guard me.pathExtension == "app", me.standardizedFileURL != target.standardizedFileURL else { return }
     if let theirs = Bundle(url: target)?.object(forInfoDictionaryKey: "SMMVersion") as? String, isNewer(theirs, than: Project.version) { return }
