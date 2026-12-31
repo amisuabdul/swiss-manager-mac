@@ -4,7 +4,9 @@ Run the Windows version of Swiss-Manager on a Mac.
 
 > **Test version.** Please try it and report problems, but do not rely on it for a real tournament.
 >
-> **Tested on:** one Mac with an Apple chip (M1 Pro) and macOS 27, with Swiss-Manager 15.0.0.17 in demo mode. The longest run was 55 minutes, without a crash. Not tested yet: Intel Macs, other macOS versions, entering a licence key, uploading to chess-results.com and printing straight to a printer.
+> **Tested on:** one Mac with an Apple chip (M1 Pro) and macOS 27, with Swiss-Manager 15.0.0.17. The downloaded installer was clicked through by hand, and a licence key was activated and stayed active after a restart. A 4-round test tournament was run in demo mode. The longest run was 55 minutes, without a crash.
+>
+> **Not tested yet:** Intel Macs, other macOS versions, tournaments with the full version, updating or repairing with a licence key, uploading to chess-results.com and printing straight to a printer.
 
 > **Disclaimer:** this is an unofficial community project. It is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; they are downloaded from swiss-manager.at during setup. Please do not ask the Swiss-Manager author for help with this wrapper.
 
@@ -39,7 +41,7 @@ To enter your key, while connected to the internet:
 2. Click **Display conditions for use**, then **Accept conditions for use**.
 3. Type your **Installation code** and click **OK**. (The code `DEMO` returns to the demo.)
 
-Keep the code safe: you may need it again after reinstalling.
+Keep the code safe: you may need it again after reinstalling. The activation is stored in the `SwissManagerMac` folder in `~/Library/Application Support`, so do not delete that folder.
 
 ## Where to save tournaments
 
