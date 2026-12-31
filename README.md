@@ -1,112 +1,103 @@
-# Swiss-Manager for Mac (unofficial)
+<div align="center">
+<img src="docs/icon.png" width="112" alt="">
 
-Run the Windows version of Swiss-Manager on a Mac.
+# Swiss-Manager for Mac
 
-> **Test version.** Please try it and report problems, but do not rely on it for a real tournament.
->
-> **Tested on:** one Mac with an Apple chip (M1 Pro) and macOS 27, with Swiss-Manager 15.0.0.17. The downloaded installer was clicked through by hand, and a licence key was activated and stayed active after a restart. A 4-round test tournament was run in demo mode. The longest run was 55 minutes, without a crash.
->
-> **Not tested yet:** Intel Macs, other macOS versions, tournaments with the full version, updating or repairing with a licence key, uploading to chess-results.com and printing straight to a printer.
+Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open source, unofficial.
 
-> **Disclaimer:** this is an unofficial community project. It is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; they are downloaded from swiss-manager.at during setup. Please do not ask the Swiss-Manager author for help with this wrapper.
+**Made by Amisu Abdulsemiu Omotoyosi**
 
-## Install (no Terminal needed)
+[**Download for Mac**](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
 
-You need an administrator account on the Mac, an internet connection and a few GB of free space.
+[![Checks](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml/badge.svg)](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml)
+</div>
 
-1. Download **Swiss-Manager-Mac-Installer.dmg** from this project's [Releases page](https://github.com/amisuabdul/swiss-manager-mac/releases) and double-click it.
-2. Double-click **Install Swiss-Manager.pkg** and follow the steps.
-3. Click **Start** in the Setup window. A progress bar shows the downloads.
-4. On an Apple Silicon Mac without Rosetta 2, Setup shows a link to Apple's licence. It installs Rosetta 2 only if you click **Agree**.
-5. When the Swiss-Manager installer opens, click through it and keep the suggested folder.
+![The Setup window](docs/setup.png)
 
-When you see "Swiss-Manager is ready", open **Swiss-Manager** from Applications or Spotlight.
+> **Unofficial.** This project is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; Setup downloads them from swiss-manager.at. Please don't ask the author of Swiss-Manager for help with this Mac version.
 
-### If macOS blocks the installer
+## What you get
 
-The installer is not signed with a paid Apple certificate, so macOS warns you. Only continue if you downloaded it from this project.
+- **Setup does the work.** No Terminal and no Windows. It downloads everything, can carry on after a lost connection, and can update, repair and remove.
+- **It behaves like a Mac app.** One icon in the Dock, Cmd+C, Cmd+V and Cmd+S, and tournament files that open with a double-click.
+- **Printing works.** Print makes a PDF and shows it, ready for your printer, as a picture for a WhatsApp group, or for AirDrop and Mail.
+- **Help on tournament day.** A pawn in the menu bar checks your Mac before round 1, opens earlier copies of a tournament and keeps a second copy on a USB stick or in iCloud Drive.
 
-1. Double-click the installer, then click **Done** on the warning.
-2. Open **System Settings > Privacy & Security** and scroll to **Security**.
-3. Click **Open Anyway**, then confirm with your password.
+| After printing | Tournament check |
+| --- | --- |
+| ![Print window](docs/print.png) | ![Tournament check window](docs/check.png) |
 
-## Demo mode or licence key
+## Before you rely on it
 
-- **Demo:** Swiss-Manager starts as a demo until you enter a key. The official guide says the demo allows **at most 4 rounds**, and some functions are switched off.
-- **Licence:** order it at [swiss-manager.at](https://swiss-manager.at/order.aspx?lan=1). The author emails you an installation code after payment. There are two versions: **Light** (Swiss tournaments up to 60 participants and 11 rounds) and **Full**.
+It has been tested by hand on **one Mac**: a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17. Intel Macs and other macOS versions are only checked automatically, without Swiss-Manager. Nobody has run a real tournament with it yet. [The full list is here.](TESTED.md)
 
-To enter your key, while connected to the internet:
+Try your whole tournament day first, and keep a Windows PC or another fallback nearby for your first event.
 
-1. In Swiss-Manager, open **Other > Install...**
+## Install
+
+You need macOS 12 or newer, an internet connection and about 3 GB of free space.
+
+1. [Download **Swiss-Manager-Mac-Installer.dmg**](https://github.com/amisuabdul/swiss-manager-mac/releases/latest), open it and double-click **Swiss-Manager Setup**.
+2. macOS stops it the first time, because this free project has no paid Apple certificate. Click **Done**, open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** and enter your password.
+3. Click **Start setup**. On an Apple chip, Setup may first ask you to accept Apple's licence for Rosetta 2.
+
+When Setup says that Swiss-Manager is ready, open it from Applications or Spotlight.
+
+**Slow internet?** Put `wine-stable-11.0_1-macos-x64.tar.xz` from [here](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.0_1) in the same folder as the downloaded .dmg, for example on a USB stick. Setup checks it and skips that download.
+
+### Check your download
+
+The .dmg is built by GitHub from the code on this page, not on somebody's computer. With [GitHub's command line tool](https://cli.github.com) you can prove it:
+
+    gh attestation verify Swiss-Manager-Mac-Installer.dmg -R amisuabdul/swiss-manager-mac
+
+`SHA256SUMS.txt` on the download page has the checksums.
+
+## Demo or licence key
+
+Swiss-Manager starts as a demo with at most 4 rounds. You order a key from its author at [swiss-manager.at](https://swiss-manager.at/order.aspx?lan=1); this project has nothing to do with sales. To enter it, while online:
+
+1. Open **Other > Install...**
 2. Click **Display conditions for use**, then **Accept conditions for use**.
-3. Type your **Installation code** and click **OK**. (The code `DEMO` returns to the demo.)
+3. Type your installation code and click **OK**.
 
-Keep the code safe: you may need it again after reinstalling. The activation is stored in the `SwissManagerMac` folder in `~/Library/Application Support`, so do not delete that folder.
+Keep the code. Setup keeps your activation when it repairs or updates, and undoes everything if the activation would be lost.
 
-## Where to save tournaments
+## Where your tournaments are
 
-Swiss-Manager saves in the **Swiss-Manager** folder in your home folder. Back that folder up. In the Windows file window it is called **Documents**, and the rest of your Mac's files are on drive **Z:**.
+In the **Swiss-Manager** folder in your home folder. In Swiss-Manager's own file window that folder is called **Documents**, and the rest of your Mac is drive **Z:**. The pawn's **Settings** can keep a second copy somewhere else.
 
-If an earlier version of this setup kept your tournaments in the Mac's **Documents** folder, Setup copies them to the new place. The originals stay where they are, but Swiss-Manager no longer uses them.
+## If something goes wrong
 
-## Troubleshooting
+**Click the pawn in the menu bar, then Report a problem.** It makes a file with the log and the version numbers and opens the form. Your account name and your tournaments are not in it, and nothing is sent until you send it. Or use the [report form](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose) directly.
 
-**Test all of this before a real event.** Keep a Windows PC or a manual fallback for your first tournament.
+**Try this first:** open **Swiss-Manager Setup** from Applications and click **Repair**. Your tournaments and your licence stay.
 
-**"No printer" message, then Swiss-Manager closes.** Swiss-Manager needs at least one Windows printer to start. Setup adds one called **Print to file**, so this should not happen. If it does, run setup again.
+<details><summary>More answers</summary>
 
-**Swiss-Manager opens, then closes without a message.** On Apple Silicon Macs this was caused by a Rosetta 2 bug. Setup now fixes it in its own copy of Wine. If it still happens, run the newest setup again, then report it with the log file below.
+- **The FIDE pairing engine:** choose **FIDE (Gacrux engine)**. It is built in. JaVaFo was switched off by Swiss-Manager itself in build 15.0.0.17 (see its [change list](https://swiss-manager.at/downloadhist.aspx?lan=1)).
+- **chess-results.com upload:** upload a test tournament first. If it fails, check your internet connection and your rights on chess-results.com, and report the exact message.
+- **Setup says that the version is newer than the tested one:** it will probably work, but don't try it right before a tournament. You can go back with the pawn's **Settings > Go back a version**.
+- **Text too small:** the pawn's **Settings** have three sizes.
+- **Future macOS:** on Apple chips this needs Rosetta 2. Apple has said that general Rosetta support ends after macOS 27, so wait and check here before you install macOS 28.
+- **Log file:** `~/Library/Logs/SwissManagerMac.log`
 
-**Printing and PDF.**
+</details>
 
-- **Print** in Swiss-Manager uses the printer called **Print to file**. It makes a PDF, saves it in the **Swiss-Manager/Printed** folder in your home folder, and opens it in Preview.
-- **On paper:** press **Cmd+P** in Preview and choose your printer.
-- **Which Macs:** this needs an Apple chip and macOS 27. On other Macs, Setup says that PDF printing is not available. Export the list to Excel instead, open it on the Mac and print from there.
-- **Printing straight to a Mac printer** from Swiss-Manager has not been tested.
+## Remove it
 
-**Pairing check.** Create a test tournament with 8 players and pair round 1.
+Open **Swiss-Manager Setup** and click **Remove**. You choose whether your licence activation is kept. Your tournaments always stay.
 
-- Use **FIDE (Gacrux engine)**. It is built in.
-- JaVaFo is not supported here. Swiss-Manager's own [change list](https://swiss-manager.at/downloadhist.aspx?lan=1) says it was switched off in build 15.0.0.17 (14 December 2026). Setup therefore no longer installs Java.
-- **If the engine fails:** choose its **chess-results.com** option, which pairs online.
+## Privacy
 
-**The language window opens at every start.** Swiss-Manager only remembers a language that you pick from the list. Open the list, click your language even if it is already shown, then click **OK**.
+This project collects nothing. Setup downloads from GitHub and swiss-manager.at. The tournament check asks GitHub for the newest version numbers and tests whether chess-results.com answers.
 
-**Excel files end in `.xls..xls`.** This is a small fault in Wine's save window. The files still open normally, and you can rename them in Finder.
+## How it works
 
-**chess-results.com upload.** Check your internet connection, any VPN or firewall, and your upload rights on chess-results. Upload a test tournament first. If it still fails, note the exact error message.
-
-**Updating Swiss-Manager.** Quit Swiss-Manager, open **Swiss-Manager Setup** from Applications and click **Update**. Your tournaments are kept. If the download fails, Setup lets you choose a file that you downloaded yourself.
-
-**"This is not the version that this project was tested with."** Swiss-Manager was probably updated since this project was last tested (with version 15.0.0.17). Click **Cancel** to change nothing, or **Install Anyway** to try it. Do not try it shortly before a tournament.
-
-**"Swiss-Manager is open" during setup.** Save your tournament and quit Swiss-Manager, then run setup again.
-
-**Run setup again.** Open **Swiss-Manager Setup** from Applications and click **Repair**. Finished steps are skipped and your tournaments are kept.
-
-**Log file:** `~/Library/Logs/SwissManagerMac.log`. Attach it when reporting a problem. Your user name is replaced by `~` when Swiss-Manager or Setup closes.
-
-**Nothing seems to happen after a click.** The Dock icon appears together with the window, usually after about 5 seconds. The first start after an installation or update can take longer.
-
-**Future macOS.** Wine here needs Rosetta 2 on Apple Silicon. Apple has said general Rosetta support ends after macOS 27, so test before upgrading to macOS 28.
-
-## Uninstall
-
-1. Move your tournaments out of drive C: if you saved any there. Those in the **Swiss-Manager** folder are safe.
-2. In Applications, drag **Swiss-Manager** and **Swiss-Manager Setup** to the Bin.
-3. To delete Wine, your settings and everything on drive C: as well, choose **Go > Go to Folder...** in Finder, enter `~/Library/Application Support`, and drag the **SwissManagerMac** folder to the Bin.
-
-## For developers
-
-    ./install.sh                  # install from source
-    ./install.sh --update         # download Swiss-Manager again and update it
-    ./pdf-printing/build.sh       # build the PDF converter; run this before the other two
-    ./build-release.sh            # build the .dmg (on macOS)
-    ./sources/get-sources.sh      # collect the source code to publish with it
-    ./uninstall.sh                # remove; asks before deleting data
-
-Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pinned by version and SHA-256, with one patched file for Apple Silicon (see [wine-patch](wine-patch/README.md)). It is downloaded directly because Homebrew disabled its Wine casks on 1 September 2026. The app icon is read from the installed Swiss-Manager; no Swiss-Manager file is included here.
+Swiss-Manager runs in [Wine](https://www.winehq.org), using the [Gcenx build](https://github.com/Gcenx/macOS_Wine_builds) checked by SHA-256, with [one repaired file](wine-patch/README.md) for Apple chips. The Windows side stays in one folder in your Library and changes nothing else on your Mac. To build or improve it, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. The PDF converter is Ghostscript, which uses the GNU AGPL 3 or later (see [pdf-printing](pdf-printing/README.md)). The source code of both is in **Swiss-Manager-Mac-Sources.tar**, next to the installer on the Releases page. Swiss-Manager and Wine keep their own licences.
+Copyright 2026 **Amisu Abdulsemiu Omotoyosi**. [MIT licence](LICENSE): use it, change it and share it, but keep this name and the licence with it.
+
+`wine-patch` is part of Wine (GNU LGPL 2.1 or later), and the PDF converter is [Ghostscript](pdf-printing/README.md) (GNU AGPL 3 or later). Their source code is in **Swiss-Manager-Mac-Sources.tar** next to every download. Swiss-Manager belongs to its author and has its own licence.

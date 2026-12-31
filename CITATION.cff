@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use or write about this project, please name its author.
+title: Swiss-Manager for Mac
+abstract: An unofficial, free setup that runs the Windows chess tournament program Swiss-Manager on a Mac with Wine.
+type: software
+authors:
+  - given-names: Amisu Abdulsemiu
+    family-names: Omotoyosi
+repository-code: https://github.com/amisuabdul/swiss-manager-mac
+license: MIT
+version: 1.0.0
+date-released: 2026-12-31

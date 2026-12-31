@@ -1,0 +1,52 @@
+#!/bin/bash
+# Checks everything except Swiss-Manager itself, which is never downloaded here:
+# that would load its author's server at every change. Uses a new, empty home
+# folder, so it doesn't touch an installed copy. GitHub runs this on several Macs.
+# Needs ./pdf-printing/build.sh and ./mac-app/build.sh, and a 32-bit test program:
+#   tests/check.sh window32.exe
+set -euo pipefail
+PROGRAM="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+cd "$(dirname "$0")/.."
+HOME="$(mktemp -d "${TMPDIR:-/tmp}/smm-test.XXXXXX")"
+export HOME SMM_APPS_DIR="$HOME/Apps"
+mkdir -p "$SMM_APPS_DIR" "$HOME/Documents" "$HOME/Downloads" "$HOME/Desktop"
+SUPPORT="$HOME/Library/Application Support/SwissManagerMac"
+LOG="$HOME/Library/Logs/SwissManagerMac.log"
+export WINEPREFIX="$SUPPORT/prefix" WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0
+BIN="$SUPPORT/Wine Stable.app/Contents/Resources/wine/bin"
+FAILED=0
+finish() {
+  "$BIN/wineserver" -k 2>/dev/null || true
+  if [ "$FAILED" != 0 ]; then echo "--- log"; tail -60 "$LOG" 2>/dev/null || true; fi
+  rm -rf "$HOME"
+}
+trap 'FAILED=1; echo "FAIL  line $LINENO"' ERR
+trap finish EXIT
+
+mkdir "$HOME/self"
+./mac-app/build/Starter --self-test "$HOME/self"
+
+# Setup runs up to the point where it would install Swiss-Manager, and gets a
+# file that isn't a program. It must refuse it and say so.
+echo "not a program" >"$HOME/none.exe"
+if OUT="$(./install.sh --ui --installer "$HOME/none.exe" </dev/null)"; then echo "FAIL  setup accepted a broken file"; FAILED=1; exit 1; fi
+printf '%s\n' "$OUT" | grep -v '^bytes'
+printf '%s\n' "$OUT" | grep -q '^error The Swiss-Manager file is damaged'
+echo "pass  Wine and the Windows side were set up, and the broken file was refused"
+
+"$BIN/wine" reg query 'HKLM\Software\Microsoft\Windows NT\CurrentVersion' /v CurrentBuild | grep -q 19045
+echo "pass  Windows 10"
+"$BIN/wineserver" -w; "$BIN/wineserver" -p60   # stay ready between the runs
+for i in $(seq 1 20); do
+  LINE="$("$BIN/wine" "$PROGRAM")" || { echo "FAIL  32-bit program, run $i"; FAILED=1; exit 1; }
+done
+echo "pass  32-bit program, 20 runs: ${LINE//$'\r'/}"
+
+printf '%%!PS-Adobe-3.0\n%%%%Title: (Pairings M\\374ller)\n%%%%EndComments\n/Helvetica findfont 20 scalefont setfont 72 700 moveto (Round 1) show showpage\n' |
+  SMM_PRINT_NO_OPEN=1 "$SUPPORT/pdf-printing/print-to-pdf"
+for f in "$HOME/Swiss-Manager/Printed/Pairings Müller "*.pdf; do [ "$(head -c 4 "$f")" = "%PDF" ]; done
+echo "pass  a page became a PDF"
+
+./uninstall.sh --purge
+[ ! -e "$SUPPORT" ] && [ -d "$HOME/Swiss-Manager/Printed" ]
+echo "pass  removed, tournaments folder kept"

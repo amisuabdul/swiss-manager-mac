@@ -1,0 +1,30 @@
+name: It works on my Mac
+description: Tell others that your Mac and macOS work. This fills the list of tested Macs.
+labels: [tested]
+body:
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac and macOS
+      placeholder: MacBook Air, M2, macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      placeholder: Setup 1.0.0, Swiss-Manager 15.0.0.17
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What did you try?
+      options:
+        - label: Installed it
+        - label: Entered players and paired rounds
+        - label: Ran a real tournament
+        - label: Printed on paper
+        - label: Uploaded to chess-results.com
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?

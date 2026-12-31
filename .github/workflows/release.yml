@@ -1,0 +1,36 @@
+name: Release
+# Builds the disk image on GitHub from the code of a version tag, and records
+# where it came from, so anybody can check that the download was made from the
+# code shown here:  gh attestation verify FILE -R amisuabdul/swiss-manager-mac
+# It makes a draft. The maintainer looks at it and publishes it.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version
+        run: '[ "v$(sed -n ''s/^setup //p'' versions.txt)" = "$GITHUB_REF_NAME" ]'
+      - run: ./pdf-printing/build.sh
+      - run: ./build-release.sh
+      - run: ./sources/get-sources.sh
+      - run: shasum -a 256 *.dmg *.tar | tee SHA256SUMS.txt
+        working-directory: dist
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.dmg
+            dist/*.tar
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Swiss-Manager for Mac ${GITHUB_REF_NAME#v}" --notes-file RELEASE-NOTES.md \
+            dist/Swiss-Manager-Mac-Installer.dmg dist/Swiss-Manager-Mac-Sources.tar dist/SHA256SUMS.txt

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swiss-Manager for Mac, by Amisu Abdulsemiu Omotoyosi</title>
+<meta name="description" content="Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open source and unofficial. Made by Amisu Abdulsemiu Omotoyosi.">
+<meta name="author" content="Amisu Abdulsemiu Omotoyosi">
+<meta property="og:title" content="Swiss-Manager for Mac">
+<meta property="og:description" content="Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open source, unofficial. Made by Amisu Abdulsemiu Omotoyosi.">
+<meta property="og:image" content="https://amisuabdul.github.io/swiss-manager-mac/setup.png">
+<link rel="icon" href="icon.png">
+<style>
+:root { color-scheme: light dark; --page: #fff; --ink: #14201a; --soft: #55625b; --panel: #eff4f1; --go: #1f5c42; --go-ink: #fff; --line: #d9e0db }
+@media (prefers-color-scheme: dark) { :root { --page: #1b2320; --ink: #f2f5f3; --soft: #a9b5ae; --panel: #28312d; --go: #62c493; --go-ink: #10201a; --line: #3a4540 } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif }
+main, footer { max-width: 1040px; margin: 0 auto; padding: 0 24px }
+.top { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; padding: 72px 0 64px }
+h1 { font-size: clamp(34px, 5vw, 50px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 16px }
+h2 { font-size: 28px; letter-spacing: -.01em; margin: 0 0 12px; line-height: 1.2 }
+p { margin: 0 0 16px } .soft { color: var(--soft) } a { color: inherit }
+.get { display: inline-block; background: var(--go); color: var(--go-ink); font-weight: 600; text-decoration: none; padding: 14px 24px; border-radius: 10px; margin: 8px 0 12px }
+a:focus-visible { outline: 3px solid #f3cf55; outline-offset: 3px }
+img { max-width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line) }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; padding: 48px 0; border-top: 1px solid var(--line) }
+ol { padding-left: 24px; margin: 0 } li { margin-bottom: 10px }
+.panel { background: var(--panel); border-radius: 14px; padding: 28px 32px; margin: 16px 0 56px }
+footer { border-top: 1px solid var(--line); padding-top: 24px; padding-bottom: 48px; font-size: 15px; color: var(--soft) }
+@media (max-width: 760px) { .top, .pair { grid-template-columns: 1fr; gap: 28px } .top { padding: 40px 0 } }
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <div>
+      <h1>Swiss-Manager on your Mac</h1>
+      <p>Run the Windows chess tournament program without Windows. Free, open source and unofficial.</p>
+      <a class="get" href="https://github.com/amisuabdul/swiss-manager-mac/releases/latest/download/Swiss-Manager-Mac-Installer.dmg">Download for Mac</a>
+      <p class="soft">macOS 12 or newer. Tested by hand on an M1 Pro with macOS 27.<br>Made by <strong>Amisu Abdulsemiu Omotoyosi</strong>.</p>
+    </div>
+    <img src="setup.png" width="760" height="520" alt="The Setup window with an Install button next to a chessboard">
+  </section>
+  <section class="pair">
+    <div>
+      <h2>Install it in a few clicks</h2>
+      <ol>
+        <li>Open the download and double-click <strong>Swiss-Manager Setup</strong>.</li>
+        <li>macOS stops it the first time, because this free project has no paid Apple certificate. Click <strong>Done</strong>, open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, and click <strong>Open Anyway</strong>.</li>
+        <li>Click <strong>Start setup</strong>. Setup does the rest.</li>
+      </ol>
+    </div>
+    <img src="open-anyway.png" width="900" height="601" loading="lazy" alt="The three steps that allow Setup in System Settings">
+  </section>
+  <section class="pair">
+    <img src="print.png" width="760" height="520" loading="lazy" alt="A printed pairing list with the buttons Print, Copy as picture and Share the PDF">
+    <div>
+      <h2>Pairings on paper or in the group chat</h2>
+      <p>Print in Swiss-Manager and the list appears, ready for your printer, as a picture for WhatsApp, or for AirDrop and Mail.</p>
+    </div>
+  </section>
+  <section class="pair">
+    <div>
+      <h2>Check your Mac before round 1</h2>
+      <p>The pawn in the menu bar checks the rating list, printing and chess-results.com. It can also open earlier copies of a tournament and keep a second copy on a USB stick.</p>
+    </div>
+    <img src="check.png" width="760" height="520" loading="lazy" alt="The tournament check with every line ticked">
+  </section>
+  <section class="panel">
+    <h2>Before you rely on it</h2>
+    <p>Nobody has run a real tournament with it yet, and Intel Macs have only been checked automatically. Try your whole tournament day first and keep a fallback nearby. <a href="https://github.com/amisuabdul/swiss-manager-mac/blob/main/TESTED.md">See everything that has been tested.</a></p>
+    <p style="margin:0">Something wrong, or does it work on your Mac? <a href="https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose">Tell us here.</a></p>
+  </section>
+</main>
+<footer>
+  <p>Made by Amisu Abdulsemiu Omotoyosi. <a href="https://github.com/amisuabdul/swiss-manager-mac">Read the code on GitHub</a>, under the MIT licence. This page sets no cookies and counts no visitors.</p>
+  <p>Unofficial: not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. Setup downloads Swiss-Manager from <a href="https://swiss-manager.at">swiss-manager.at</a>. Licence keys are only sold there.</p>
+</footer>
+</body>
+</html>

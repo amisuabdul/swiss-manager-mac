@@ -1,0 +1,40 @@
+name: Something doesn't work
+description: Setup stops, Swiss-Manager closes, printing fails, or anything else.
+labels: [problem]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this report. **Please leave out licence keys and players' personal data.**
+        Easiest way: click the pawn in the menu bar, then **Report a problem**. It fills in the two version fields and makes a file for you to add.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you click, what did you expect, and what did you see? Copy the exact message if there was one.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Setup, Swiss-Manager closes or doesn't open, Printing, Pairing, Uploading to chess-results.com, Rating lists, Something else]
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac and macOS
+      placeholder: macOS 27.2, Apple M1 Pro
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      placeholder: Setup 1.0.0, Swiss-Manager 15.0.0.17
+  - type: textarea
+    id: file
+    attributes:
+      label: Report file
+      description: Drag the zip file from Finder into this box. It is in the Swiss-Manager folder, under Problem reports.

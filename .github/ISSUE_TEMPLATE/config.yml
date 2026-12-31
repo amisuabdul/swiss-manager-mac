@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Licence keys, orders and questions about Swiss-Manager itself
+    url: https://swiss-manager.at
+    about: Only the author of Swiss-Manager can help with these. This project is separate.

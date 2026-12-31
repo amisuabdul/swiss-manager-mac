@@ -1,9 +1,11 @@
 #!/bin/bash
 # Receives one printed document from Wine (PostScript, on standard input),
-# saves it as a PDF in ~/Swiss-Manager/Printed and opens it in Preview.
+# saves it as a PDF in ~/Swiss-Manager/Printed and shows it: in the app's print
+# window, or in Preview when the app is not running.
 unset CFProcessPath   # set by the app for Wine only
-GS="$(cd "$(dirname "$0")" && pwd)/ghostscript"
-OUT="$HOME/Swiss-Manager/Printed"
+GS="$(cd "$(dirname "$0")" && pwd)/ghostscript/bin/gs"
+SUPPORT="$HOME/Library/Application Support/SwissManagerMac"
+OUT="${SMM_PRINT_DIR:-$HOME/Swiss-Manager/Printed}"   # SMM_...: for tests
 PS="$(mktemp "${TMPDIR:-/tmp}/smm-print.XXXXXX")" || exit 1
 trap 'rm -f "$PS"' EXIT
 fail() {
@@ -14,15 +16,21 @@ cat >"$PS"
 [ -s "$PS" ] || exit 1
 mkdir -p "$OUT" || fail
 
-# Name the file after the list. Leave out characters that mean something else
-# in a file name or to Ghostscript.
-TITLE="$(LC_ALL=C sed -n 's/^%%Title: *//p;/^%%EndComments/q' "$PS" | head -n 1 | LC_ALL=C tr -cd 'A-Za-z0-9 ._-' | cut -c1-80)"
+# Name the file after the list. Wine writes "Müller" as "M\374ller". Characters
+# that mean something else in a file name or to Ghostscript are left out.
+raw="$(LC_ALL=C sed -n 's/^%%Title: *//p;/^%%EndComments/q' "$PS" | head -n 1)"
+case "$raw" in "("*")") raw="${raw#(}"; raw="${raw%)}" ;; esac
+TITLE="$(printf '%b' "$(printf '%s' "$raw" | LC_ALL=C sed -E 's/\\([0-7]{3})/\\0\1/g')" |
+  iconv -f CP1252 -t UTF-8 2>/dev/null | LC_ALL=C tr -d '\000-\037/:\\%?*"<>|' | LC_ALL=en_US.UTF-8 cut -c1-80)"
 BASE="$OUT/${TITLE:-Swiss-Manager} $(date '+%Y-%m-%d %H.%M.%S')"
 FILE="$BASE.pdf"; N=2
 while [ -e "$FILE" ]; do FILE="$BASE ($N).pdf"; N=$((N + 1)); done
 
-R="$GS/share"
-GS_LIB="$R/Resource/Init:$R/lib:$R/Resource/Font:$R/fonts" "$GS/bin/gs" \
-  -dSAFER -dBATCH -dNOPAUSE -q -sDEVICE=pdfwrite -sGenericResourceDir="$R/Resource/" \
-  -o "$FILE" "$PS" >/dev/null 2>&1 || { rm -f "$FILE"; fail; }
-[ -n "${SMM_PRINT_NO_OPEN:-}" ] || open -b com.apple.Preview "$FILE"
+"$GS" -dSAFER -dBATCH -dNOPAUSE -q -sDEVICE=pdfwrite -o "$FILE" "$PS" >/dev/null 2>&1 || { rm -f "$FILE"; fail; }
+[ -z "${SMM_PRINT_NO_OPEN:-}" ] || exit 0
+APP="$(cat "$SUPPORT/starter.pid" 2>/dev/null)"
+if [ -n "$APP" ] && ps -p "$APP" -o command= 2>/dev/null | grep -q 'Swiss-Manager'; then
+  printf '%s\n' "$FILE" >"$SUPPORT/last-print.new" && mv -f "$SUPPORT/last-print.new" "$SUPPORT/last-print"
+else
+  open -b com.apple.Preview "$FILE"
+fi

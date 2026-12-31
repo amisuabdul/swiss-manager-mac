@@ -5,5 +5,6 @@ dist/
 *.pkg
 .DS_Store
 pdf-printing/.downloads/
-pdf-printing/ghostscript-arm64.tar.xz
+pdf-printing/ghostscript*.tar.xz
+mac-app/build/
 sources/.downloads/

@@ -1,0 +1,59 @@
+name: Checks
+# Tries every change on Apple and Intel Macs. Swiss-Manager itself is never
+# downloaded here, so that its author's server isn't used for tests.
+on:
+  push:
+    branches: [main, 'try/**']
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 1'   # Mondays: macOS changes even when this project doesn't
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck -S warning *.sh */*.sh pdf-printing/print-to-pdf
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: pdf-printing/ghostscript.tar.xz
+          key: gs-${{ hashFiles('pdf-printing/build.sh') }}
+      - run: '[ -f pdf-printing/ghostscript.tar.xz ] || ./pdf-printing/build.sh'
+      - run: ./mac-app/build.sh
+      - name: 32-bit test program
+        run: |
+          eval "$(grep -E '^ZIG(_URL|_SHA)?=' wine-patch/build.sh)"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/zig.tar.xz" "$ZIG_URL"
+          echo "$ZIG_SHA  $RUNNER_TEMP/zig.tar.xz" | shasum -a 256 -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/$ZIG/zig" cc -target x86-windows-gnu -Os -s -o window32.exe tests/window32.c -lgdi32 -lwinspool -luser32 -ladvapi32
+      - run: tar -cf built.tar mac-app/build pdf-printing/ghostscript.tar.xz window32.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: built, path: built.tar, retention-days: 3 }
+  mac:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: built }
+      - run: tar -xf built.tar
+      - run: sw_vers; sysctl -n machdep.cpu.brand_string
+      - name: Rosetta
+        run: '[ "$(uname -m)" != arm64 ] || arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license'
+      - run: ./tests/check.sh window32.exe

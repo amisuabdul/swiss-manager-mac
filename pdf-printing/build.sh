@@ -1,60 +1,40 @@
 #!/bin/bash
-# Builds ghostscript-arm64.tar.xz, the converter that turns printed pages into
-# PDF files. Needs a Mac with an Apple chip and Apple's Command Line Tools.
-# Every part is downloaded from Homebrew's package server and checked against
-# parts.txt. Nothing is installed on this Mac.
+# Builds ghostscript.tar.xz, the converter that turns printed pages into PDF
+# files, from Ghostscript's official source code. One program for Apple and Intel
+# chips. Needs Apple's Command Line Tools. Takes a few minutes the first time.
 set -euo pipefail
 cd "$(dirname "$0")"
+VER="10.08.1"
+URL="https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10081/ghostscript-$VER.tar.gz"
+SHA="a5e504299d3a605b86d7306d73f8be37a4531a492de2bccc22f4c3ff3b1c6594"
+SRC="$PWD/.downloads/ghostscript-$VER.tar.gz"   # kept; get-sources.sh publishes it
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/smm-gs.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-DL="$PWD/.downloads"   # kept, so that a second build is quick; checked every time
-mkdir -p "$DL" "$WORK/ok" "$WORK/x" "$WORK/ghostscript/bin" "$WORK/ghostscript/lib" "$WORK/ghostscript/licences"
-OUT="$WORK/ghostscript"
-
-get_part() {   # name, SHA-256
-  local file="$DL/$2.tar.gz"
-  if ! echo "$2  $file" | shasum -a 256 -c - >/dev/null 2>&1; then
-    curl -fsSL --retry 3 --max-time 120 -H "Authorization: Bearer QQ==" -o "$file" \
-      "https://ghcr.io/v2/homebrew/core/$1/blobs/sha256:$2" || return 1
-    echo "$2  $file" | shasum -a 256 -c - >/dev/null 2>&1 || { rm -f "$file"; return 1; }
-  fi
-  tar -xzf "$file" -C "$WORK/x" && touch "$WORK/ok/$1"
-}
-grep -v '^#' parts.txt >"$WORK/parts"
-while IFS='|' read -r name _ sum _; do get_part "$name" "$sum" & done <"$WORK/parts"
-wait
-while IFS='|' read -r name _; do
-  [ -f "$WORK/ok/$name" ] || { echo "Could not download or verify $name." >&2; exit 1; }
-  mkdir -p "$OUT/licences/$name"
-  find "$WORK/x/$name" -maxdepth 2 -type f \( -iname 'LICEN*' -o -iname 'COPYING*' -o -iname 'COPYRIGHT*' \) \
-    -exec cp {} "$OUT/licences/$name/" \;
-done <"$WORK/parts"
-# Full licence texts that the packages only mention.
-cp parts.txt licences/*.txt "$OUT/licences/"
-
-# Copy the program and only the libraries it uses, and make them find each other
-# inside this folder instead of in /opt/homebrew.
-add() {   # source file, path inside the bundle
-  local dst="$OUT/$2" ref base src
-  local change=()
-  [ ! -e "$dst" ] || return 0
-  cp -L "$1" "$dst"; chmod 755 "$dst"
-  while read -r ref; do
-    case "$ref" in /usr/lib/*|/System/*) continue ;; esac
-    base="$(basename "$ref")"
-    change+=(-change "$ref" "@executable_path/../lib/$base")
-    if [ "lib/$base" != "$2" ]; then
-      src="$(find "$WORK/x" -path "*/lib/$base" | head -n 1)"
-      [ -n "$src" ] || { echo "Missing library: $ref" >&2; exit 1; }
-      add "$src" "lib/$base"
-    fi
-  done < <(otool -L "$1" | awk 'NR > 1 {print $1}')
-  case "$2" in lib/*) change+=(-id "@executable_path/../$2") ;; esac
-  install_name_tool "${change[@]}" "$dst" 2>/dev/null
-  codesign -f -s - "$dst" 2>/dev/null
-}
-add "$(find "$WORK/x/ghostscript" -path '*/bin/gs')" bin/gs
-cp -R "$WORK"/x/ghostscript/*/share/ghostscript "$OUT/share"
-
-tar -cJf ghostscript-arm64.tar.xz -C "$WORK" ghostscript
-echo "Built pdf-printing/ghostscript-arm64.tar.xz"
+mkdir -p .downloads "$WORK/ghostscript/bin"
+if ! echo "$SHA  $SRC" | shasum -a 256 -c - >/dev/null 2>&1; then
+  curl -fsSL --retry 3 --max-time 600 -o "$SRC" "$URL"
+  echo "$SHA  $SRC" | shasum -a 256 -c -
+fi
+tar -xzf "$SRC" -C "$WORK"
+cd "$WORK/ghostscript-$VER"
+./configure CC="clang -arch arm64 -arch x86_64 -mmacosx-version-min=11.0" CPP="clang -E" \
+  --without-x --disable-cups --disable-gtk --disable-fontconfig --disable-dbus \
+  --without-tesseract --without-libidn --without-libpaper --with-drivers=pdfwrite >configure.log 2>&1 ||
+  { tail -20 configure.log >&2; exit 1; }
+make -j"$(sysctl -n hw.ncpu)" >make.log 2>&1 || { tail -20 make.log >&2; exit 1; }
+strip -x bin/gs
+codesign -f -s - bin/gs
+# It must run on any Mac: both chips, and no libraries that macOS doesn't have.
+for arch in arm64 x86_64; do lipo -archs bin/gs | grep -qw "$arch"; done
+if otool -L bin/gs | grep -E '^[[:space:]]' | grep -vE '/usr/lib/|/System/'; then echo "Unexpected library" >&2; exit 1; fi
+cp bin/gs "$WORK/ghostscript/bin/"
+cp LICENSE "$WORK/ghostscript/"
+cp doc/COPYING "$WORK/ghostscript/COPYING"
+# The notices of the libraries that are built into it.
+for lib in brotli extract freetype jbig2dec jpeg lcms2mt libpng openjpeg zlib; do
+  find "$lib" -maxdepth 2 -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'README*' -o -iname 'FTL.TXT' \) |
+    while read -r file; do mkdir -p "$WORK/ghostscript/licences/$lib"; cp "$file" "$WORK/ghostscript/licences/$lib/"; done
+done
+cd "$OLDPWD"
+tar -cJf ghostscript.tar.xz -C "$WORK" ghostscript
+echo "Built pdf-printing/ghostscript.tar.xz"

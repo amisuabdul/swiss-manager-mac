@@ -1,0 +1,831 @@
+// Swiss-Manager.app: starts Swiss-Manager in Wine and stays until it closes.
+// Adds a pawn to the menu bar, with help for printing, copies and checks.
+// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. MIT licence.
+import AppKit
+import PDFKit
+import SwiftUI
+
+let tournamentTypes = ["tunx", "turx", "tumx", "tutx"]
+let clock: DateFormatter = { let f = DateFormatter(); f.dateStyle = .none; f.timeStyle = .short; return f }()
+func when(_ d: Date) -> String {
+  let day = DateFormatter(); day.doesRelativeDateFormatting = true; day.dateStyle = .medium; day.timeStyle = .none
+  return day.string(from: d) + ", " + clock.string(from: d)
+}
+func modified(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast }
+/// A file name that is not taken yet: "Name", "Name 2", "Name 3".
+func freeName(_ folder: URL, _ name: String, _ type: String) -> URL {
+  var url = folder.appendingPathComponent("\(name).\(type)"), n = 2
+  while FileManager.default.fileExists(atPath: url.path) { url = folder.appendingPathComponent("\(name) \(n).\(type)"); n += 1 }
+  return url
+}
+
+// MARK: - Wine
+
+enum Wine {
+  static func environment(_ extra: [String: String] = [:]) -> [String: String] {
+    var e = ProcessInfo.processInfo.environment
+    e["WINEPREFIX"] = Paths.prefix.path
+    // Only real errors go to the log, so that a crash can be diagnosed.
+    e["WINEDEBUG"] = "err+all,warn+seh,fixme-all"; e["MVK_CONFIG_LOG_LEVEL"] = "0"; e["WINEDLLOVERRIDES"] = "winemenubuilder.exe=d"
+    return e.merging(extra) { $1 }
+  }
+  @discardableResult static func quick(_ arguments: [String]) -> String {
+    run(Paths.wineBin.appendingPathComponent("wine").path, arguments, environment: environment(["WINEDEBUG": "-all"]), seconds: 40).text
+  }
+  static func setNumber(_ key: String, _ name: String, _ value: Int) { quick(["reg", "add", key, "/v", name, "/t", "REG_DWORD", "/d", String(value), "/f"]) }
+  static func number(_ key: String, _ name: String) -> Int? {
+    let text = quick(["reg", "query", key, "/v", name])
+    return text.range(of: "0x[0-9a-f]+", options: .regularExpression).flatMap { Int(text[$0].dropFirst(2), radix: 16) }
+  }
+  static let settings = "HKCU\\Software\\SwissManager", desktop = "HKCU\\Control Panel\\Desktop"
+  static func windowsPath(_ u: URL) -> String { "Z:" + u.path.replacingOccurrences(of: "/", with: "\\") }
+}
+
+// MARK: - Tournament files
+
+struct Copy: Identifiable {
+  let file: URL, date: Date, round: Int?
+  var id: String { file.path }
+  var label: String { round.map { "Round \($0) paired" } ?? "Saved" }
+}
+struct Tournament: Identifiable {
+  let file: URL, copies: [Copy]
+  var id: String { file.path }
+  var name: String { file.deletingPathExtension().lastPathComponent }
+}
+enum Files {
+  static func all(in folder: URL) -> [URL] {
+    let e = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])
+    return (e?.allObjects as? [URL] ?? []).prefix(20000).map { $0 }
+  }
+  /// Swiss-Manager keeps a copy next to the tournament at every save
+  /// ("Name003.bak") and every pairing ("Name.TUNx_round_3.bak").
+  static func tournaments(in folder: URL = Paths.data) -> [Tournament] {
+    let files = all(in: folder), backups = files.filter { $0.pathExtension.lowercased() == "bak" }
+    return files.filter { tournamentTypes.contains($0.pathExtension.lowercased()) }.map { file in
+      let base = file.deletingPathExtension().lastPathComponent, full = file.lastPathComponent
+      let copies: [Copy] = backups.compactMap { b in
+        guard b.deletingLastPathComponent() == file.deletingLastPathComponent() else { return nil }
+        let n = b.deletingPathExtension().lastPathComponent
+        for start in [full, base] where n.lowercased().hasPrefix(start.lowercased()) {
+          let rest = n.dropFirst(start.count)
+          if rest.count == 3, rest.allSatisfy(\.isNumber) { return Copy(file: b, date: modified(b), round: nil) }
+          if rest.lowercased().hasPrefix("_round_"), let r = Int(rest.dropFirst(7)) { return Copy(file: b, date: modified(b), round: r) }
+        }
+        return nil
+      }
+      return Tournament(file: file, copies: copies.sorted { $0.date > $1.date })
+    }.sorted { modified($0.file) > modified($1.file) }
+  }
+  /// Copies an earlier copy to a new tournament file. Never replaces a file.
+  static func restore(_ copy: Copy, of t: Tournament) throws -> URL {
+    let time = DateFormatter(); time.dateFormat = "HH.mm"
+    let name = "\(t.name) (\(copy.round.map { "round \($0)" } ?? time.string(from: copy.date)))"
+    let target = freeName(t.file.deletingLastPathComponent(), name, t.file.pathExtension)
+    try FileManager.default.copyItem(at: copy.file, to: target)
+    return target
+  }
+  /// Wine's save window turns "List.xls" into "List.xls..xls".
+  static func fixExcelNames(in folder: URL = Paths.data) {
+    for file in all(in: folder) where file.lastPathComponent.lowercased().hasSuffix(".xls..xls") && modified(file).timeIntervalSinceNow < -3 {
+      let good = file.deletingLastPathComponent().appendingPathComponent(String(file.lastPathComponent.dropLast(5)))
+      if !FileManager.default.fileExists(atPath: good.path) { try? FileManager.default.moveItem(at: file, to: good) }
+    }
+  }
+}
+
+/// A second copy of every changed tournament on a USB stick or in iCloud Drive.
+enum SecondCopy {
+  static let key = "SecondCopyFolder"
+  static var folder: URL? {
+    get { UserDefaults.standard.string(forKey: key).map { URL(fileURLWithPath: $0) } }
+    set { UserDefaults.standard.set(newValue?.path, forKey: key) }
+  }
+  static var iCloud: URL? {
+    let u = Paths.home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+    return FileManager.default.fileExists(atPath: u.path) ? u : nil
+  }
+  static var place: String {
+    guard let f = folder else { return "" }
+    if let i = iCloud, f.path.hasPrefix(i.path) { return "in iCloud Drive" }
+    let parts = f.pathComponents
+    return parts.count > 2 && parts[1] == "Volumes" ? "on \(parts[2])" : "in \(f.lastPathComponent)"
+  }
+  static func update(from source: URL = Paths.data, to chosen: URL? = nil, keep: Int = 20) {
+    let fm = FileManager.default
+    guard let target = chosen ?? folder, fm.fileExists(atPath: target.path) else { return }   // the stick is not plugged in
+    let stamp = DateFormatter(); stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd HH.mm.ss"
+    for t in Files.tournaments(in: source) where modified(t.file).timeIntervalSinceNow < -5 {
+      let folder = target.appendingPathComponent("Swiss-Manager copies/\(t.name)")
+      let copy = folder.appendingPathComponent("\(t.name) \(stamp.string(from: modified(t.file))).\(t.file.pathExtension)")
+      if fm.fileExists(atPath: copy.path) { continue }
+      try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+      let part = folder.appendingPathComponent(".copying")
+      try? fm.removeItem(at: part)
+      guard (try? fm.copyItem(at: t.file, to: part)) != nil, fm.contentsEqual(atPath: t.file.path, andPath: part.path),
+            (try? fm.moveItem(at: part, to: copy)) != nil else { try? fm.removeItem(at: part); continue }
+      // Names start with the date, so the oldest come first. Only our own copies are here.
+      let ours = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasPrefix(t.name + " ") && $0.lowercased().hasSuffix("." + t.file.pathExtension.lowercased()) }.sorted()
+      for old in ours.dropLast(keep) { try? fm.removeItem(at: folder.appendingPathComponent(old)) }
+    }
+  }
+  static var newest: Date? {
+    guard let f = folder else { return nil }
+    return Files.all(in: f.appendingPathComponent("Swiss-Manager copies")).filter { tournamentTypes.contains($0.pathExtension.lowercased()) }.map(modified).max()
+  }
+}
+
+// MARK: - Small panel while Swiss-Manager opens
+
+struct OpeningView: View {
+  var body: some View {
+    HStack(spacing: 0) {
+      ZStack(alignment: .topLeading) {
+        ForEach(0..<9, id: \.self) { i in
+          Rectangle().fill(i % 2 == 0 ? Look.dark : Look.light).frame(width: 55, height: 55).offset(x: CGFloat(i % 3) * 55, y: CGFloat(i / 3) * 55)
+        }
+        ZStack { Look.mark; PieceView(piece: .queen, size: 49) }.frame(width: 55, height: 55).offset(x: 55)
+      }.frame(width: 165, height: 165, alignment: .topLeading).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 8) {
+        Title("Opening Swiss-Manager", size: 21)
+        Note("This takes a few seconds. The first time takes longer.", size: 14.5)
+      }.padding(.leading, 28).padding(.trailing, 20)
+      Spacer(minLength: 0)
+    }.frame(width: 440, height: 165)
+  }
+}
+
+// MARK: - After Print
+
+final class PrintModel: ObservableObject {
+  @Published var file: URL
+  @Published var page = 0
+  @Published var copied = false
+  let document: PDFDocument?
+  weak var window: NSWindow?
+  init(_ file: URL) { self.file = file; document = PDFDocument(url: file) }
+  var pages: Int { document?.pageCount ?? 1 }
+  var image: NSImage { document?.page(at: page)?.thumbnail(of: NSSize(width: 816, height: 1152), for: .mediaBox) ?? NSImage() }
+  var name: String {
+    // "Pairings round 1 2026-12-31 19.13.35" without the date
+    file.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d( \\(\\d+\\))?$", with: "", options: .regularExpression)
+  }
+  func turn(_ by: Int) {
+    page = min(max(0, page + by), pages - 1); copied = false
+  }
+  func print() {
+    let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+    info.paperSize = NSSize(width: 595, height: 842)
+    info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
+    guard let op = document?.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true) else { return }
+    op.jobTitle = name
+    if let w = window { op.runModal(for: w, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
+  }
+  func copyPicture() {
+    guard let p = document?.page(at: page), let png = picture(of: p) else { NSSound.beep(); return }
+    NSPasteboard.general.clearContents(); NSPasteboard.general.setData(png, forType: .png); copied = true
+  }
+}
+/// A page as a PNG picture without its white margins.
+func picture(of page: PDFPage, scale: CGFloat = 3) -> Data? {
+  let box = page.bounds(for: .mediaBox), w = Int(box.width * scale), h = Int(box.height * scale)
+  guard w > 0, h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+  c.setFillColor(.white); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+  c.scaleBy(x: scale, y: scale); page.draw(with: .mediaBox, to: c)
+  guard let image = c.makeImage(), let raw = c.data else { return nil }
+  let px = raw.bindMemory(to: UInt8.self, capacity: w * h * 4)
+  var left = w, right = -1, top = h, bottom = -1
+  for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4] < 245 || px[(y * w + x) * 4 + 1] < 245 || px[(y * w + x) * 4 + 2] < 245 {
+    left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y)
+  } }
+  guard right >= left else { return nil }
+  let edge = Int(12 * scale)
+  let part = CGRect(x: left - edge, y: top - edge, width: right - left + 2 * edge, height: bottom - top + 2 * edge).intersection(CGRect(x: 0, y: 0, width: w, height: h))
+  return image.cropping(to: part).flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+}
+struct PrintView: View {
+  @ObservedObject var m: PrintModel
+  var share: () -> Void = {}
+  func row(_ a: String, _ b: String, main: Bool = false, _ go: @escaping () -> Void) -> some View {
+    Button(action: go) {
+      VStack(alignment: .leading, spacing: 2) { Text(a).font(.system(size: 15, weight: .semibold)); Text(b).font(.system(size: 13.5)) }
+    }.buttonStyle(ChoiceButton(main: main))
+  }
+  var body: some View {
+    HStack(spacing: 0) {
+      VStack(spacing: 14) {
+        Image(nsImage: m.image).resizable().interpolation(.high).aspectRatio(contentMode: .fit).background(Color.white).frame(width: 272, height: 384).accessibilityLabel("Preview of the page")
+        HStack(spacing: 14) {
+          if m.pages > 1 { Button("‹") { m.turn(-1) }.accessibilityLabel("Page before").disabled(m.page == 0) }
+          Text("Page \(m.page + 1) of \(m.pages)").font(.system(size: 13))
+          if m.pages > 1 { Button("›") { m.turn(1) }.accessibilityLabel("Next page").disabled(m.page == m.pages - 1) }
+        }.buttonStyle(PlainButtonStyle()).font(.system(size: 20)).foregroundColor(.white)
+      }.padding(.top, 20).frame(width: 340, height: 520).background(Look.dark)
+      VStack(alignment: .leading, spacing: 0) {
+        Title("Your list is ready", size: 29)
+        Text(m.name).font(.system(size: 15)).foregroundColor(Look.soft).lineLimit(2).padding(.top, 12)
+        VStack(spacing: 10) {
+          row("Print", "On paper, with your usual printer", main: true) { m.print() }.keyboardShortcut(.defaultAction)
+          row(m.copied ? "Copied" : "Copy as picture", m.copied ? "Now paste it where you want it" : "Paste it into a WhatsApp group") { m.copyPicture() }
+          row("Share the PDF", "By AirDrop, Mail or Messages", share)
+        }.padding(.top, 24)
+        Spacer()
+        HStack {
+          Note("Saved in your Printed folder", size: 13); Spacer()
+          Button("Open PDF") { NSWorkspace.shared.open([m.file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Preview.app"), configuration: NSWorkspace.OpenConfiguration()) }.buttonStyle(QuietButton()).fixedSize()
+        }
+      }.padding(EdgeInsets(top: 54, leading: 40, bottom: 26, trailing: 40)).frame(width: 420, height: 520, alignment: .topLeading)
+    }
+  }
+}
+
+/// Fills a second screen or projector with the list and turns its pages.
+final class BigScreen: NSWindow {
+  private let pdf = PDFView(), time = NSTextField(labelWithString: ""), author = NSTextField(labelWithString: "")
+  private var timer: Timer?, ticks = 0
+  init(_ file: URL, on screen: NSScreen) {
+    super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    isReleasedWhenClosed = false; level = .statusBar; backgroundColor = NSColor(hex: 0x2E6A4E); setFrame(screen.frame, display: true)
+    let box = NSView(frame: NSRect(origin: .zero, size: screen.frame.size)); contentView = box
+    time.font = .monospacedDigitSystemFont(ofSize: 44, weight: .bold); time.textColor = .white; time.alignment = .right
+    time.frame = NSRect(x: box.bounds.width - 340, y: box.bounds.height - 74, width: 310, height: 56)
+    pdf.document = PDFDocument(url: file); pdf.displayMode = .singlePage; pdf.autoScales = true; pdf.displaysPageBreaks = false; pdf.backgroundColor = .clear
+    pdf.frame = NSRect(x: 30, y: 24, width: box.bounds.width - 60, height: box.bounds.height - 110)
+    box.addSubview(pdf); box.addSubview(time); tick()
+    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+  }
+  override var canBecomeKey: Bool { true }
+  private func tick() {
+    time.stringValue = clock.string(from: Date()); ticks += 1
+    if ticks % 15 == 0 { if pdf.canGoToNextPage { pdf.goToNextPage(nil) } else { pdf.goToFirstPage(nil) } }
+  }
+  override func cancelOperation(_ sender: Any?) { close() }   // Esc
+  override func close() { timer?.invalidate(); super.close() }
+}
+
+// MARK: - Go back to an earlier copy
+
+final class CopiesModel: ObservableObject {
+  @Published var list: [Tournament]
+  @Published var chosen = 0
+  @Published var pick: String?
+  @Published var done = ""
+  var open: (URL) -> Void = { _ in }
+  init(_ list: [Tournament]) { self.list = list; pick = list.first?.copies.first?.id }
+  func restore() {
+    guard list.indices.contains(chosen), let c = list[chosen].copies.first(where: { $0.id == pick }) else { return }
+    do { let u = try Files.restore(c, of: list[chosen]); done = "Saved as \"\(u.deletingPathExtension().lastPathComponent)\". Your current file is still there."; open(u) }
+    catch { done = "This copy could not be opened. Your current file is not changed." }
+  }
+}
+struct CopiesView: View {
+  @ObservedObject var m: CopiesModel
+  var copies: [Copy] { m.list.indices.contains(m.chosen) ? m.list[m.chosen].copies : [] }
+  var body: some View {
+    HStack(spacing: 0) {
+      VStack(alignment: .leading, spacing: 4) {
+        Note("Your tournaments", size: 13).padding(.horizontal, 12).padding(.bottom, 4)
+        ScrollView {
+          VStack(spacing: 2) {
+            ForEach(0..<m.list.count, id: \.self) { i in
+              Button { m.chosen = i; m.pick = m.list[i].copies.first?.id; m.done = "" } label: {
+                Text(m.list[i].name).fontWeight(i == m.chosen ? .semibold : .regular).lineLimit(1).truncationMode(.tail)
+                  .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                  .foregroundColor(i == m.chosen ? Look.goInk : Look.ink).background(RoundedRectangle(cornerRadius: 10).fill(i == m.chosen ? Look.go : .clear)).contentShape(Rectangle())
+              }.buttonStyle(PlainButtonStyle()).help(m.list[i].name).accessibilityAddTraits(i == m.chosen ? .isSelected : [])
+            }
+          }
+        }
+      }.font(.system(size: 15)).padding(EdgeInsets(top: 58, leading: 14, bottom: 20, trailing: 14)).frame(width: 212, height: 520, alignment: .topLeading).background(Look.panel)
+      VStack(alignment: .leading, spacing: 0) {
+        Title("Go back to an earlier copy", size: 29)
+        Note(copies.isEmpty ? "There are no earlier copies of this tournament yet. Swiss-Manager saves one each time you pair a round or save." : "Swiss-Manager saves one each time you pair a round or save. Choose the one to open.").padding(.top, 10)
+        ScrollView {
+          VStack(spacing: 2) {
+            ForEach(copies) { c in
+              let on = c.id == m.pick
+              Button { m.pick = c.id; m.done = "" } label: {
+                HStack(spacing: 12) {
+                  Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundColor(on ? Color(NSColor(hex: 0x1F5C42)) : Look.soft)
+                  Text(when(c.date)).frame(width: 160, alignment: .leading)
+                  Text(c.label).fontWeight(c.round == nil ? .regular : .semibold); Spacer()
+                }.font(.system(size: 15)).padding(.horizontal, 14).frame(height: 44).foregroundColor(on ? Look.pieceInk : Look.ink)
+                  .background(RoundedRectangle(cornerRadius: 10).fill(on ? Look.mark : .clear)).contentShape(Rectangle())
+              }.buttonStyle(PlainButtonStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
+            }
+          }
+        }.padding(.top, 16).padding(.horizontal, -14)
+        HStack(spacing: 24) {
+          Note(m.done.isEmpty ? "It opens as a new file. Your current file is not changed." : m.done, size: 13); Spacer(minLength: 0)
+          Button("Open this copy") { m.restore() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction).fixedSize().disabled(m.pick == nil).opacity(m.pick == nil ? 0.4 : 1)
+        }.padding(.top, 14)
+      }.padding(EdgeInsets(top: 50, leading: 34, bottom: 26, trailing: 34)).frame(width: 548, height: 520, alignment: .topLeading)
+    }
+  }
+}
+
+// MARK: - Tournament check
+
+struct CheckRow { var name: String, fact: String, good: Bool?, button: String? = nil, help: String? = nil }   // good nil: still checking
+final class CheckModel: ObservableObject {
+  @Published var rows: [CheckRow] = []
+  var settings: () -> Void = {}
+  var open: () -> Void = {}
+  var busy: Bool { rows.contains { $0.good == nil } }
+  var bad: Int { rows.filter { $0.good == false }.count }
+  static func ratingList(_ data: URL = Paths.data, now: Date = Date()) -> CheckRow {
+    let file = data.appendingPathComponent("SwissManagerUniCode/SCHACH.INT"), f = DateFormatter(); f.dateFormat = "LLLL"
+    let help = "In Swiss-Manager, open Rating Lists, then Update FIDE rating list."
+    guard FileManager.default.fileExists(atPath: file.path) else { return CheckRow(name: "FIDE rating list", fact: "Not downloaded yet", good: false, button: "How to get it", help: help) }
+    let date = modified(file), month = Calendar.current.dateInterval(of: .month, for: now)!.start
+    if date >= month { return CheckRow(name: "FIDE rating list", fact: "Updated in \(f.string(from: date))", good: true) }
+    return CheckRow(name: "FIDE rating list", fact: "You updated it in \(f.string(from: date)). The \(f.string(from: now)) list is out.", good: false, button: "How to update it", help: help)
+  }
+  func check() {
+    rows = ["FIDE rating list", "Swiss-Manager", "Printing", "chess-results.com", "Copy outside this Mac"].map { CheckRow(name: $0, fact: "Checking...", good: nil) }
+    rows[0] = Self.ratingList()
+    let version = Report.swissVersion
+    Versions.latest { list in
+      let ok = (Versions.builtIn.tested + (list?.tested ?? [])).contains(version)
+      self.rows[1] = CheckRow(name: "Swiss-Manager", fact: ok ? "Version \(version), tested on Mac" : "Version \(version) is not tested on Mac yet", good: ok)
+    }
+    DispatchQueue.global().async {
+      let ok = Self.printTest()
+      DispatchQueue.main.async { self.rows[2] = CheckRow(name: "Printing", fact: ok ? "A test page turned into a PDF" : "The test page failed. Run Swiss-Manager Setup, then Repair.", good: ok) }
+    }
+    DispatchQueue.global().async {
+      let ok = run("/usr/bin/curl", ["-sIL", "-o", "/dev/null", "--max-time", "10", "https://chess-results.com"]).code == 0
+      DispatchQueue.main.async { self.rows[3] = CheckRow(name: "chess-results.com", fact: ok ? "This Mac can reach it" : "This Mac can't reach it. Check your internet connection.", good: ok) }
+    }
+    if SecondCopy.folder == nil {
+      rows[4] = CheckRow(name: "Copy outside this Mac", fact: "Tournaments are only on this Mac", good: false, button: "Choose a place")
+    } else if let d = SecondCopy.newest, FileManager.default.fileExists(atPath: SecondCopy.folder!.path) {
+      rows[4] = CheckRow(name: "Copy outside this Mac", fact: "\(SecondCopy.place.prefix(1).uppercased())\(SecondCopy.place.dropFirst()), from \(when(d))", good: true)
+    } else {
+      rows[4] = CheckRow(name: "Copy outside this Mac", fact: "No copy found \(SecondCopy.place). Is it connected?", good: false, button: "Choose a place")
+    }
+    let free = (try? Paths.home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
+    if free < 3_000_000_000 { rows.append(CheckRow(name: "Free space", fact: "Less than 3 GB left on this Mac", good: false)) }
+    if run("/usr/bin/pmset", ["-g", "batt"]).text.contains("discharging") { rows.append(CheckRow(name: "Battery", fact: "Not charging. Bring your charger.", good: false)) }
+  }
+  static func printTest() -> Bool {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("smm-check-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [Paths.support.appendingPathComponent("pdf-printing/print-to-pdf").path]
+    p.environment = ProcessInfo.processInfo.environment.merging(["SMM_PRINT_NO_OPEN": "1", "SMM_PRINT_DIR": folder.path]) { $1 }
+    p.standardInput = pipe; p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return false }
+    try? pipe.fileHandleForWriting.write(contentsOf: Data("%!PS-Adobe-3.0\n%%Title: (Check)\n%%EndComments\n/Helvetica findfont 20 scalefont setfont 72 700 moveto (Swiss-Manager check) show showpage\n".utf8))
+    try? pipe.fileHandleForWriting.close(); p.waitUntilExit()
+    let made = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return made.contains { PDFDocument(url: $0)?.pageCount == 1 }
+  }
+}
+struct CheckView: View {
+  @ObservedObject var m: CheckModel
+  var body: some View {
+    // Battery and free space only appear when there is a problem; then rows are lower.
+    let h: CGFloat = m.rows.count > 5 ? 325 / CGFloat(m.rows.count) : 65
+    return ZStack(alignment: .topLeading) {
+      VStack(spacing: 0) {
+        Rectangle().fill(Look.dark).frame(width: 65, height: 65); Rectangle().fill(Look.light).frame(width: 65, height: 65)
+        ForEach(0..<m.rows.count, id: \.self) { i in
+          let good = m.rows[i].good, dark = i % 2 == 0
+          ZStack {
+            good == false ? Look.mark : dark ? Look.dark : Look.light
+            if good == false { Text("!").font(.system(size: 30, weight: .bold)).foregroundColor(Look.pieceInk) }
+            if good == true { Image(systemName: "checkmark").font(.system(size: 21, weight: .semibold)).foregroundColor(dark ? .white : Color(NSColor(hex: 0x1F5C42))) }
+          }.frame(width: 65, height: h)
+        }
+        Rectangle().fill(Look.light).frame(width: 65, height: 65)
+      }.accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
+          Title(m.busy ? "Checking this Mac" : m.bad == 0 ? "Ready for round 1" : m.bad == 1 ? "One thing to do before round 1" : "\(m.bad) things to do before round 1", size: 29)
+          Note(m.busy ? "This takes a few seconds." : m.bad == 0 ? "Everything on this Mac is fine." : "Everything else on this Mac is fine.")
+        }.padding(.top, 40).frame(height: 130, alignment: .topLeading)
+        ForEach(0..<m.rows.count, id: \.self) { i in
+          HStack {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(m.rows[i].name).font(.system(size: 15, weight: .semibold)).foregroundColor(Look.ink)
+              Text(m.rows[i].fact).font(.system(size: 14)).foregroundColor(Look.soft)
+            }.accessibilityElement(children: .combine).accessibilityValue(m.rows[i].good == false ? "To do" : m.rows[i].good == true ? "Ready" : "Checking")
+            Spacer()
+            if let b = m.rows[i].button {
+              Button(b) { if let help = m.rows[i].help { m.rows[i].fact = help; m.rows[i].button = nil } else { m.settings() } }.buttonStyle(QuietButton()).fixedSize()
+            }
+          }.frame(height: h)
+        }
+        HStack(spacing: 10) {
+          Spacer()
+          Button("Check again") { m.check() }.buttonStyle(QuietButton()).fixedSize()
+          Button("Open Swiss-Manager") { m.open() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction).fixedSize()
+        }.frame(height: 65)
+      }.padding(.leading, 93).padding(.trailing, 34)
+    }.frame(width: 760, height: 520, alignment: .topLeading)
+  }
+}
+
+// MARK: - Settings
+
+/// Swiss-Manager's own numbers for its languages, read from its language window.
+let languages: [(String, Int)] = [
+  ("English", 1), ("Deutsch", 0), ("Français", 3), ("Español", 9), ("Português", 14),
+  ("Italiano", 13), ("Русский", 12), ("Polski", 7), ("Türkçe", 4), ("Українська", 26),
+  ("Magyar", 11), ("Čeština", 5), ("Svenska", 31), ("Română", 20), ("Hrvatski", 8),
+  ("Slovenčina", 10), ("Slovenščina", 2), ("Srpski", 6), ("Dansk", 29), ("Ελληνικά", 15),
+  ("فارسی", 17), ("Tiếng Việt", 21), ("中文", 25)
+]
+final class SettingsModel: ObservableObject {
+  @Published var size = 0
+  @Published var language = 1
+  @Published var place = 0            // 0 this Mac, 1 iCloud Drive, 2 chosen folder
+  @Published var version = ""
+  @Published var status = ""
+  @Published var previous = ""
+  var saved = true
+  var goBack: () -> Void = {}
+  static let points = [96, 120, 144]
+  func load() {
+    place = SecondCopy.folder == nil ? 0 : SecondCopy.place == "in iCloud Drive" ? 1 : 2
+    version = Report.swissVersion
+    status = Versions.builtIn.tested.contains(version) ? "Tested on Mac" : "Not tested on Mac yet"
+    previous = Self.previousVersion ?? ""
+    DispatchQueue.global().async {
+      let dpi = Wine.number(Wine.desktop, "LogPixels") ?? 96, lang = Wine.number(Wine.settings, "LanguageUC") ?? 1
+      DispatchQueue.main.async { self.size = Self.points.firstIndex(of: dpi) ?? 0; self.language = lang }
+    }
+  }
+  static var previousVersion: String? {
+    guard let exe = Paths.exe else { return nil }
+    guard let inside = exe.path.components(separatedBy: "/SwissManagerMac/prefix/").last else { return nil }
+    return programVersion(Paths.previous.appendingPathComponent(inside))
+  }
+  func setSize(_ n: Int) { size = n; let v = Self.points[n]; DispatchQueue.global().async { Wine.setNumber(Wine.desktop, "LogPixels", v) } }
+  func setLanguage(_ n: Int) { language = n; DispatchQueue.global().async { Wine.setNumber(Wine.settings, "LanguageUC", n) } }
+  func setPlace(_ n: Int) {
+    if n == 0 { SecondCopy.folder = nil; place = 0; return }
+    if n == 1, let i = SecondCopy.iCloud { place = 1; SecondCopy.folder = i }
+    else {
+      let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+      p.prompt = "Use this place"; p.message = "Choose your USB stick or a folder. macOS may ask you to allow it. The copies contain players' dates of birth, so choose a place that only you use."
+      p.directoryURL = URL(fileURLWithPath: "/Volumes")
+      guard p.runModal() == .OK, let u = p.url else { objectWillChange.send(); return }
+      place = 2; SecondCopy.folder = u
+    }
+    DispatchQueue.global(qos: .utility).async { SecondCopy.update() }
+  }
+}
+struct SettingsView: View {
+  @ObservedObject var m: SettingsModel
+  let games = [("Adeyemi", "1 : 0", "Okafor"), ("Bello", "½ : ½", "Santos"), ("Eze", "0 : 1", "Novak"), ("Danjuma", "1 : 0", "Müller"), ("Ọlájídé", "½ : ½", "Šarić"), ("Obi", "1 : 0", "Haddad"), ("Musa", "0 : 1", "Costa"), ("Ade", "1 : 0", "Kim")]
+  func row<V: View>(_ name: String, _ sub: String = "", @ViewBuilder _ control: () -> V) -> some View {
+    VStack(spacing: 0) {
+      Look.line.frame(height: 1)
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(name).font(.system(size: 15, weight: .semibold)).foregroundColor(Look.ink).fixedSize(horizontal: false, vertical: true)
+          if !sub.isEmpty { Note(sub, size: 13) }
+        }
+        Spacer(minLength: 14); control().frame(width: 176)
+      }.frame(height: 75)
+    }
+  }
+  var body: some View {
+    let font = [12, 15, 18.5][m.size] as CGFloat
+    return HStack(spacing: 0) {
+      VStack(alignment: .leading, spacing: 0) {
+        Text("Results, round 3").fontWeight(.bold).padding(.bottom, font * 0.7)
+        ForEach(0..<games.count, id: \.self) { i in
+          VStack(spacing: 0) {
+            Color(NSColor(hex: 0xD9E0DB)).frame(height: 1)
+            HStack { Text(games[i].0); Spacer(); Text(games[i].2) }.overlay(Text(games[i].1).fontWeight(.semibold)).padding(.vertical, font * 0.5)
+          }
+        }
+      }.font(.system(size: font)).foregroundColor(Look.pieceInk).padding(EdgeInsets(top: 18, leading: 16, bottom: 0, trailing: 16))
+        .frame(width: 248, height: 372, alignment: .topLeading).background(Color.white).clipped().accessibilityHidden(true)
+        .frame(width: 300, height: 520).background(Look.dark)
+      VStack(alignment: .leading, spacing: 0) {
+        Title("Settings", size: 29)
+        Text("Text size in Swiss-Manager").font(.system(size: 15, weight: .semibold)).foregroundColor(Look.ink).padding(.top, 20)
+        HStack(spacing: 2) {
+          ForEach(0..<3, id: \.self) { i in
+            Button { m.setSize(i) } label: {
+              Text(["Normal", "Large", "Extra large"][i]).font(.system(size: 14.5, weight: i == m.size ? .semibold : .medium)).frame(maxWidth: .infinity, minHeight: 40)
+                .foregroundColor(i == m.size ? Look.goInk : Look.ink).background(RoundedRectangle(cornerRadius: 8).fill(i == m.size ? Look.go : .clear)).contentShape(Rectangle())
+            }.buttonStyle(PlainButtonStyle()).accessibilityAddTraits(i == m.size ? .isSelected : [])
+          }
+        }.padding(3).background(RoundedRectangle(cornerRadius: 11).fill(Look.line)).padding(.top, 8)
+        Note("Used the next time Swiss-Manager opens", size: 13).padding(.top, 8).padding(.bottom, 16)
+        row("Second copy of your tournaments", m.place == 0 ? "" : "Saved \(SecondCopy.place)") {
+          Picker("", selection: Binding(get: { m.place }, set: { m.setPlace($0) })) {
+            Text("Only on this Mac").tag(0)
+            if SecondCopy.iCloud != nil { Text("iCloud Drive").tag(1) }
+            Text("USB stick or folder...").tag(2)
+          }.labelsHidden().accessibilityLabel("Second copy of your tournaments")
+        }
+        row("Language") {
+          Picker("", selection: Binding(get: { m.language }, set: { m.setLanguage($0) })) { ForEach(languages, id: \.1) { Text($0.0).tag($0.1) } }.labelsHidden().accessibilityLabel("Language of Swiss-Manager")
+        }
+        row("Swiss\u{2011}Manager \(m.version)", m.status) {
+          Button("Go back a version") { m.goBack() }.buttonStyle(QuietButton(width: 176)).disabled(m.previous.isEmpty).opacity(m.previous.isEmpty ? 0.4 : 1)
+        }
+      }.padding(EdgeInsets(top: 50, leading: 34, bottom: 20, trailing: 34)).frame(width: 460, height: 520, alignment: .topLeading)
+    }
+  }
+}
+
+// MARK: - App
+
+final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  var wine: Process?, started = Date(), shown = false, retried = false, swapWanted = false, waiting: [URL] = []
+  var opening: NSPanel?, status: NSStatusItem?, printing: PrintModel?, big: BigScreen?, timer: Timer?, busy = false, ticks = 0
+  var windows: [String: NSWindow] = [:]
+  let lastPrint = Paths.support.appendingPathComponent("last-print"), pidFile = Paths.support.appendingPathComponent("starter.pid")
+  var lastPrintDate = Date.distantPast
+
+  func applicationDidFinishLaunching(_ n: Notification) {
+    let bar = standardMenu("Swiss-Manager"), help = NSMenuItem(), menu = NSMenu(title: "Tournament")
+    menu.delegate = self; help.submenu = menu; bar.insertItem(help, at: 2); NSApp.mainMenu = bar   // the pawn's menu, also for the keyboard
+    guard Paths.exe != nil, FileManager.default.isExecutableFile(atPath: Paths.wineBin.appendingPathComponent("wine").path) else {
+      let setup = URL(fileURLWithPath: "/Applications/Swiss-Manager Setup.app"), there = FileManager.default.fileExists(atPath: setup.path)
+      if alert("Swiss-Manager is not set up for this account", there ? "Setup does this in a few minutes." : "Download Setup from the project page and run it.", [there ? "Open Setup" : "Open the page", "Quit"]) == 0 {
+        NSWorkspace.shared.open(there ? setup : URL(string: Project.page + "/releases/latest")!)
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }; return
+    }
+    if setupIsWorking {
+      alert("Setup is still working", "Wait until it says that Swiss-Manager is ready, then open it again."); NSApp.terminate(nil); return
+    }
+    if swissWindow != nil, wine == nil { bringForward() }   // left open by an earlier start
+    lastPrintDate = modified(lastPrint)
+    try? String(getpid()).write(to: pidFile, atomically: true, encoding: .utf8)
+    makeStatusItem()
+    if swissWindow == nil { start(waiting) } else { waiting.forEach { start([$0]) } }
+    waiting = []
+    timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
+  }
+  var setupIsWorking: Bool {
+    guard let text = try? FileManager.default.destinationOfSymbolicLink(atPath: Paths.support.appendingPathComponent(".setup.lock").path), let pid = Int32(text) else { return false }
+    return run("/bin/ps", ["-p", String(pid), "-o", "command="]).text.contains("install.sh")
+  }
+
+  // Double-clicked tournaments, and a second double-click on the app.
+  func application(_ app: NSApplication, open urls: [URL]) {
+    let files = urls.filter { $0.isFileURL && tournamentTypes.contains($0.pathExtension.lowercased()) }
+    if timer == nil { waiting += files } else { files.forEach(openTournament) }
+  }
+  func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { bringForward(); return false }
+  func openTournament(_ file: URL) { start([file]) }
+
+  /// The Swiss-Manager window. CFProcessPath makes macOS treat it as this app, so
+  /// there is one Dock icon with the right name.
+  var swissWindow: NSRunningApplication? {
+    NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == Bundle.main.bundleIdentifier && $0.processIdentifier != getpid() && $0.activationPolicy == .regular }
+  }
+  func bringForward() { swissWindow?.activate(options: [.activateAllWindows, .activateIgnoringOtherApps]) }
+
+  func start(_ files: [URL] = []) {
+    guard let exe = Paths.exe else { return }
+    let p = Process()
+    p.executableURL = Paths.wineBin.appendingPathComponent("wine")
+    p.arguments = [exe.path] + files.prefix(1).map(Wine.windowsPath)
+    p.currentDirectoryURL = exe.deletingLastPathComponent()
+    p.environment = Wine.environment(["CFProcessPath": Bundle.main.executablePath ?? ""])
+    p.standardInput = FileHandle.nullDevice
+    if let log = openLog() { p.standardOutput = log; p.standardError = log }
+    let first = wine?.isRunning != true
+    do { try p.run() } catch { alert("Swiss-Manager could not start", "Run Swiss-Manager Setup and click Repair."); NSApp.terminate(nil); return }
+    guard first else { extra.append(p); return }
+    wine = p; started = Date(); shown = false
+    showOpening()
+    if files.count > 1 { files.dropFirst().forEach(openTournament) }
+  }
+  var extra: [Process] = []   // further windows, one for each double-clicked tournament
+  func openLog() -> FileHandle? {
+    let fm = FileManager.default, log = Paths.log
+    try? fm.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+    // Keep the log from growing for ever: 1 MB, and one older copy.
+    if let size = (try? fm.attributesOfItem(atPath: log.path))?[.size] as? Int, size > 1_048_576 {
+      let old = URL(fileURLWithPath: log.path + ".old"); try? fm.removeItem(at: old); try? fm.moveItem(at: log, to: old)
+    }
+    let fd = Darwin.open(log.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+    guard fd >= 0 else { return nil }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true), stamp = DateFormatter()
+    stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    try? handle.write(contentsOf: Data("=== \(stamp.string(from: Date())) Swiss-Manager \(Report.swissVersion), Setup \(Project.version), \(macDescription)\n".utf8))
+    return handle
+  }
+  func tidyLog() {
+    guard let data = try? Data(contentsOf: Paths.log) else { return }
+    try? withoutUserName(String(decoding: data, as: UTF8.self)).write(to: Paths.log, atomically: true, encoding: .utf8)
+  }
+  func showOpening() {
+    let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 165), styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
+    p.titlebarAppearsTransparent = true; p.titleVisibility = .hidden; p.title = "Opening Swiss-Manager"; p.level = .floating; p.isReleasedWhenClosed = false; p.hidesOnDeactivate = false
+    p.contentView = box(OpeningView(), 440, 165)
+    p.setContentSize(NSSize(width: 440, height: 165)); p.center(); p.orderFrontRegardless()
+    opening = p
+  }
+
+  func tick() {
+    ticks += 1
+    if !shown {
+      if swissWindow != nil {
+        shown = true; opening?.close(); opening = nil; bringForward()
+      } else if wine?.isRunning != true { failedToOpen(); return }
+      else if Date().timeIntervalSince(started) > 60 { opening?.close(); opening = nil }
+    }
+    let date = modified(lastPrint)
+    if date > lastPrintDate {
+      lastPrintDate = date
+      if let path = try? String(contentsOf: lastPrint, encoding: .utf8) { showPrint(URL(fileURLWithPath: path.trimmingCharacters(in: .newlines))) }
+    }
+    if ticks % 6 == 0, !busy {   // every 3 seconds, away from the main thread
+      busy = true
+      DispatchQueue.global(qos: .utility).async {
+        Files.fixExcelNames(); SecondCopy.update()
+        DispatchQueue.main.async { self.busy = false }
+      }
+    }
+    if shown, wine?.isRunning != true, !extra.contains(where: \.isRunning), swissWindow == nil { closed() }
+  }
+  func failedToOpen() {
+    opening?.close(); opening = nil
+    guard let w = wine else { return }
+    if !retried, Date().timeIntervalSince(started) < 15 { retried = true; start(); return }
+    timer?.invalidate()
+    tidyLog()
+    let c = alert("Swiss-Manager closed unexpectedly", "It ended with code \(w.terminationStatus) before its window opened. Your tournaments are not affected.", ["Open again", "Report a problem", "Quit"])
+    if c == 0 { retried = false; start(); timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() } }
+    else { if c == 1 { Report.start() }; NSApp.terminate(nil) }
+  }
+  /// Swiss-Manager was closed by the user.
+  func closed() {
+    if swapWanted { swapWanted = false; swapVersions(); return }
+    if windows.values.contains(where: \.isVisible) || big?.isVisible == true { return }   // for example the print window
+    timer?.invalidate(); timer = nil
+    tidyLog()
+    DispatchQueue.global().async {
+      Thread.sleep(forTimeInterval: 5.5)   // the last save must be 5 seconds old
+      Files.fixExcelNames(); SecondCopy.update()
+      DispatchQueue.main.async { if self.swissWindow == nil { NSApp.terminate(nil) } }
+    }
+  }
+  func applicationWillTerminate(_ n: Notification) {
+    if (try? String(contentsOf: pidFile, encoding: .utf8)) == String(getpid()) { try? FileManager.default.removeItem(at: pidFile) }
+  }
+
+  // MARK: Menu
+
+  func makeStatusItem() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength), menu = NSMenu()
+    item.button?.image = Piece.menuBarImage; item.button?.toolTip = "Swiss-Manager"
+    menu.delegate = self; item.menu = menu; status = item
+  }
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.removeAllItems()
+    func add(_ t: String, _ s: Selector) { let i = NSMenuItem(title: t, action: s, keyEquivalent: ""); i.target = self; menu.addItem(i) }
+    if newestPrint != nil {
+      add("Print the last list again", #selector(printAgain))
+      if NSScreen.screens.count > 1 { add("Show it on the big screen", #selector(bigScreen)) }
+      menu.addItem(.separator())
+    }
+    add("Tournament check", #selector(check)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
+    menu.addItem(.separator())
+    add("Settings", #selector(settings)); add("Look for updates", #selector(updates)); add("Report a problem", #selector(report)); add("About", #selector(about))
+  }
+  var newestPrint: URL? {
+    ((try? FileManager.default.contentsOfDirectory(at: Paths.printed, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []).filter { $0.pathExtension.lowercased() == "pdf" }.max { modified($0) < modified($1) }
+  }
+  func show<V: View>(_ name: String, _ view: V) {
+    windows[name]?.close()
+    let w = makeWindow(name, view); windows[name] = w
+    NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
+  }
+  func showPrint(_ file: URL) {
+    guard FileManager.default.fileExists(atPath: file.path) else { return }
+    let m = PrintModel(file); printing = m
+    show("Your list", PrintView(m: m) { [weak self] in   // the Share button
+      guard let view = self?.windows["Your list"]?.contentView else { return }
+      NSSharingServicePicker(items: [m.file]).show(relativeTo: NSRect(x: 380, y: view.isFlipped ? 330 : 190, width: 200, height: 1), of: view, preferredEdge: .maxY)
+    })
+    m.window = windows["Your list"]
+  }
+  @objc func printAgain() { newestPrint.map(showPrint) }
+  @objc func bigScreen() {
+    guard let file = printing?.file ?? newestPrint, NSScreen.screens.count > 1 else { return }
+    big?.close(); let b = BigScreen(file, on: NSScreen.screens[1]); big = b
+    NSApp.activate(ignoringOtherApps: true); b.makeKeyAndOrderFront(nil)
+  }
+  @objc func check() {
+    let m = CheckModel(); m.settings = { [weak self] in self?.settings() }
+    m.open = { [weak self] in self?.windows["Tournament check"]?.close(); self?.bringForward() }
+    show("Tournament check", CheckView(m: m)); m.check()
+  }
+  @objc func copies() {
+    let list = Files.tournaments()
+    if list.isEmpty { alert("No tournaments yet", "Tournaments in the Swiss-Manager folder appear here after you save them."); return }
+    let m = CopiesModel(list.filter { !$0.copies.isEmpty } + list.filter { $0.copies.isEmpty }); m.open = { [weak self] in self?.openTournament($0) }
+    show("Earlier copies", CopiesView(m: m))
+  }
+  @objc func folder() { NSWorkspace.shared.open(Paths.data) }
+  @objc func settings() {
+    let m = SettingsModel(); m.load(); m.goBack = { [weak self] in self?.askToGoBack() }
+    show("Settings", SettingsView(m: m))
+  }
+  @objc func report() { Report.start() }
+  @objc func about() { showAbout() }
+  @objc func updates() {
+    Versions.latest { list in
+      guard let list = list else { alert("The project page can't be reached", "Check your internet connection and try again."); return }
+      if isNewer(list.setup, than: Project.version) {
+        if alert("Version \(list.setup) for Mac is ready", "You have \(Project.version). Download it, open Setup and click Repair.", ["Open the page", "Later"]) == 0 { NSWorkspace.shared.open(URL(string: Project.page + "/releases/latest")!) }
+      } else if let best = list.tested.max(by: { isNewer($1, than: $0) }), isNewer(best, than: Report.swissVersion) {
+        if alert("Swiss-Manager \(best) is ready", "You have \(Report.swissVersion). Quit Swiss-Manager, then click Update in Setup.", ["Open Setup", "Later"]) == 0 { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Swiss-Manager Setup.app")) }
+      } else { alert("You are up to date", "Swiss-Manager \(Report.swissVersion), version \(Project.version) for Mac.") }
+    }
+  }
+
+  // MARK: Go back a version
+
+  func askToGoBack() {
+    guard let old = SettingsModel.previousVersion else { return }
+    if alert("Go back to Swiss-Manager \(old)?", "Your tournaments stay as they are. Settings and your licence activation go back to how they were before the last update.\n\nSave your tournament and quit Swiss-Manager. The older version then opens by itself. You can switch back the same way.", ["Go back", "Cancel"]) == 0 {
+      swapWanted = true; windows["Settings"]?.close(); bringForward()
+    }
+  }
+  func swapVersions() {
+    _ = run(Paths.wineBin.appendingPathComponent("wineserver").path, ["-w"], environment: Wine.environment(), seconds: 30)
+    let fm = FileManager.default, middle = Paths.support.appendingPathComponent(".swap")
+    do {
+      try fm.moveItem(at: Paths.prefix, to: middle)
+      do { try fm.moveItem(at: Paths.previous, to: Paths.prefix) } catch { try fm.moveItem(at: middle, to: Paths.prefix); throw error }
+      try fm.moveItem(at: middle, to: Paths.previous)
+    } catch { alert("The older version could not be put back", "Nothing was changed.") }
+    retried = false; start()
+  }
+}
+
+@main enum Main {
+  static func main() {
+    let app = NSApplication.shared
+    let a = CommandLine.arguments
+    if a.count > 2, a[1] == "--snapshots" { app.setActivationPolicy(.prohibited); snapshots(URL(fileURLWithPath: a[2]), a.count > 3 ? URL(fileURLWithPath: a[3]) : nil); return }
+    if a.count > 2, a[1] == "--self-test" { exit(selfTest(URL(fileURLWithPath: a[2])) ? 0 : 1) }
+    app.setActivationPolicy(.accessory)
+    let delegate = StarterApp()
+    app.delegate = delegate
+    withExtendedLifetime(delegate) { app.run() }
+  }
+  static func snapshots(_ folder: URL, _ pdf: URL?) {
+    for dark in [false, true] {
+      func save<V: View>(_ name: String, _ v: V, _ w: CGFloat = 760, _ h: CGFloat = 520) { snapshot(v, width: w, height: h, dark: dark, to: folder.appendingPathComponent((dark ? "dark-" : "") + name + ".png")) }
+      save("opening-panel", OpeningView(), 440, 165)
+      if let pdf = pdf { save("after-print", PrintView(m: PrintModel(pdf))) }
+      func c(_ min: Double, _ r: Int?) -> Copy { Copy(file: URL(fileURLWithPath: "/x\(min)"), date: Date(timeIntervalSinceNow: -min * 60), round: r) }
+      let t = { (n: String, c: [Copy]) in Tournament(file: URL(fileURLWithPath: "/\(n).TUNx"), copies: c) }
+      save("earlier-copy", CopiesView(m: CopiesModel([t("Lagos Open", [c(3, nil), c(12, 3), c(159, 2), c(286, 1)]), t("Club Championship", []), t("Schools Under 12", [])])))
+      let k = CheckModel()
+      k.rows = [CheckRow(name: "FIDE rating list", fact: "You updated it in November. The December list is out.", good: false, button: "How to update it"), CheckRow(name: "Swiss-Manager", fact: "Version 15.0.0.17, tested on Mac", good: true),
+                CheckRow(name: "Printing", fact: "A test page turned into a PDF", good: true), CheckRow(name: "chess-results.com", fact: "This Mac can reach it", good: true), CheckRow(name: "Copy outside this Mac", fact: "On USB STICK, from today, 08:50", good: true)]
+      save("check-to-do", CheckView(m: k)); k.rows[0] = CheckRow(name: "FIDE rating list", fact: "Updated in December", good: true); save("check-ready", CheckView(m: k))
+      let s = SettingsModel(); s.version = "15.0.0.17"; s.status = "Tested on Mac"; s.previous = "15.0.0.16"; s.size = 1; save("settings", SettingsView(m: s))
+    }
+  }
+  /// Checks the parts that touch files, in an empty folder. Used by GitHub's test Macs.
+  static func selfTest(_ dir: URL) -> Bool {
+    var ok = true; let fm = FileManager.default, src = dir.appendingPathComponent("data"), usb = dir.appendingPathComponent("usb")
+    func want(_ name: String, _ v: Bool) { Swift.print((v ? "pass  " : "FAIL  ") + name); if !v { ok = false } }
+    func put(_ n: String, _ text: String, age: Double = 60) { let u = src.appendingPathComponent(n); try? text.write(to: u, atomically: true, encoding: .utf8); try? fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: u.path) }
+    try? fm.createDirectory(at: src, withIntermediateDirectories: true); try? fm.createDirectory(at: usb, withIntermediateDirectories: true)
+    put("Open.TUNx", "now"); put("Open003.bak", "saved"); put("Open.TUNx_round_2.bak", "two", age: 90); put("Open_round_1.bak", "one", age: 120); put("Open Two001.bak", "other"); put("Open Two.TURx", "t2")
+    let t = Files.tournaments(in: src).first { $0.name == "Open" }
+    want("finds the three copies of a tournament", t?.copies.count == 3); want("reads the round", t?.copies.compactMap(\.round) == [2, 1])
+    if let t = t, let c = t.copies.first(where: { $0.round == 2 }) {
+      let a = try? Files.restore(c, of: t), b = try? Files.restore(c, of: t)
+      want("opens a copy under a new name", a?.lastPathComponent == "Open (round 2).TUNx" && a.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "two")
+      want("never replaces a file", b?.lastPathComponent == "Open (round 2) 2.TUNx" && (try? String(contentsOf: t.file, encoding: .utf8)) == "now")
+    }
+    put("List.xls..xls", "x"); put("Taken.xls..xls", "new"); put("Taken.xls", "old"); put("Fresh.xls..xls", "x", age: 0)
+    Files.fixExcelNames(in: src)
+    func has(_ n: String) -> Bool { fm.fileExists(atPath: src.appendingPathComponent(n).path) }
+    want("repairs Excel names", has("List.xls") && !has("List.xls..xls")); want("leaves taken and new names alone", has("Taken.xls..xls") && has("Fresh.xls..xls"))
+    let copies = usb.appendingPathComponent("Swiss-Manager copies/Open")
+    for i in 0..<5 { put("Open.TUNx", "v\(i)", age: Double(100 - i * 10)); SecondCopy.update(from: src, to: usb, keep: 3) }
+    let kept = ((try? fm.contentsOfDirectory(atPath: copies.path)) ?? []).sorted()
+    want("keeps the newest second copies", kept.count == 3 && kept.last.flatMap { try? String(contentsOf: copies.appendingPathComponent($0), encoding: .utf8) } == "v4")
+    SecondCopy.update(from: src, to: dir.appendingPathComponent("missing")); want("ignores an unplugged stick", !fm.fileExists(atPath: dir.appendingPathComponent("missing").path))
+    want("takes the account name out", withoutUserName("\(NSHomeDirectory())/a C:\\users\\\(NSUserName())\\b") == "~/a C:\\users\\~\\b")
+    if let blank = Optional(NSImage(size: NSSize(width: 595, height: 842), flipped: false, drawingHandler: { b in
+      NSColor.white.setFill(); b.fill(); NSColor.black.setFill(); NSRect(x: 100, y: 700, width: 200, height: 50).fill(); return true
+    })), let page = PDFPage(image: blank), case let book = PDFDocument(), case () = book.insert(page, at: 0), let png = picture(of: page, scale: 1), let rep = NSBitmapImageRep(data: png) {
+      want("cuts the white margins off a picture", abs(rep.pixelsWide - 224) < 4 && abs(rep.pixelsHigh - 74) < 4)
+    } else { want("makes a picture of a page", false) }
+    want("compares versions", isNewer("15.0.0.100", than: "15.0.0.17") && !isNewer("1.0.0", than: "1.0.0"))
+    if dir.path.contains("printing") || CommandLine.arguments.count > 3 { want("prints a test page", CheckModel.printTest()) }
+    return ok
+  }
+}

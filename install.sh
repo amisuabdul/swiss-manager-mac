@@ -1,13 +1,17 @@
 #!/bin/bash
-# swiss-manager-mac installer. Unofficial community wrapper.
+# Swiss-Manager for Mac: installs and updates everything. Unofficial.
+# Made by Amisu Abdulsemiu Omotoyosi. MIT licence.
 # Safe to run again: finished steps are skipped, tournament data is kept.
 set -Eeuo pipefail   # -E: the ERR trap below also covers functions
 
+SMM_VERSION="1.0.0"
 SUPPORT="$HOME/Library/Application Support/SwissManagerMac"
 PREFIX="$SUPPORT/prefix"
 WINE_APP="$SUPPORT/Wine Stable.app"
+WINE_STAMP="$SUPPORT/wine-version"
 LOG="$HOME/Library/Logs/SwissManagerMac.log"
 
+# When these change, setup replaces the Wine of people who already installed.
 WINE_VER="11.0_1"
 WINE_SHA256="b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"
 # wine-patch/wow64cpu.dll and the Wine file it replaces. See wine-patch/README.md.
@@ -16,21 +20,20 @@ STOCK_SHA256="cbbf4d054d5488e19d82ea24e7c280c3408ee43b00fce708d1b559acada9d21e"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PATCH="$HERE/wine-patch/wow64cpu.dll"
 PDF_SRC="$HERE/pdf-printing"
-UI="$HERE/setup-ui"
-WINE_BASE="https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VER"
-SM_PAGE="https://swiss-manager.at/download.aspx?lan=1"
-SM_DIRECT="https://swiss-manager.at/unload/SwissManagerUniCodeSetup.exe"
-# The exact file this project was tested with. Before changing it: test the new
-# version, and check that the file is signed by Dipl.-Ing. Heinz Herzog.
-SM_VER="15.0.0.17"
-SM_SHA256="e9b5eee4536107b6889149b7c9c59ab1e1f808e8cdd5d807e7c3d05a2e674003"
+STARTER="$HERE/mac-app/build/Starter"
+WINE_BASE="${SMM_WINE_BASE:-https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VER}"   # SMM_...: only for testing
+SM_PAGE="${SMM_SM_PAGE:-https://swiss-manager.at/download.aspx?lan=1}"
+SM_DIRECT="${SMM_SM_DIRECT:-https://swiss-manager.at/unload/SwissManagerUniCodeSetup.exe}"
+# Setup and Swiss-Manager versions known to work. The newest list is on GitHub.
+VERSIONS_URL="https://raw.githubusercontent.com/amisuabdul/swiss-manager-mac/main/versions.txt"
 ROSETTA_TERMS="https://www.apple.com/legal/sla/"
-APPS="${SMM_APPS_DIR:-/Applications}"   # override only for testing
+APP_ID="io.github.amisuabdul.swiss-manager-mac"
+APPS="${SMM_APPS_DIR:-/Applications}"
 
 GUI=0; INSTALLER=""; UPDATE=0; ALLOW_UNTESTED=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --gui) GUI=1 ;;
+    --ui) GUI=1 ;;
     --installer) INSTALLER="${2:?--installer needs a file path}"; shift ;;
     --update) UPDATE=1 ;;
     --allow-untested) ALLOW_UNTESTED=1 ;;
@@ -38,8 +41,9 @@ while [ $# -gt 0 ]; do
 Usage: ./install.sh [options]
   --installer FILE   use a SwissManagerUniCodeSetup.exe you downloaded yourself
   --update           download Swiss-Manager again and install it over the old one
-  --allow-untested   do not ask when the Swiss-Manager version is not the tested one
-  --gui              show windows instead of Terminal text (used by the .pkg)
+  --allow-untested   do not ask when the Swiss-Manager version is not a tested one
+  --ui               used by the Setup app: progress goes to standard output,
+                     answers come from standard input
 HELP
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -55,54 +59,35 @@ if [ -n "$INSTALLER" ]; then
 fi
 
 mkdir -p "$SUPPORT" "$(dirname "$LOG")"
-
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/smm.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-STATUS="$TMP/status"
 
-# progress PERCENT TEXT [CAN_CANCEL]: what the progress window shows.
-progress() {
-  [ "$GUI" = 1 ] || return 0
-  printf '%s\n%s\n%s\n' "$1" "$2" "${3:-0}" >"$STATUS.new" && mv -f "$STATUS.new" "$STATUS"
-}
-say() {
-  echo "==> $1" >>"$LOG"
-  if [ "$GUI" = 1 ]; then progress "${2:--1}" "$1..."; else echo "==> $1"; fi
-}
-# dialog TEXT BUTTON... : shows a window and prints the clicked button. The first
-# button is the safe one: Escape and any error count as that one.
-dialog() {
-  osascript - "$@" 2>/dev/null <<'AS' || printf '%s\n' "$2"
-on run argv
-  set theButtons to items 2 thru -1 of argv
-  activate
-  if (count of theButtons) is 1 then
-    display dialog (item 1 of argv) with title "Swiss-Manager Setup" buttons theButtons default button 1
-  else
-    display dialog (item 1 of argv) with title "Swiss-Manager Setup" buttons theButtons cancel button 1
-  end if
-  return button returned of result
-end run
-AS
-}
-alert() {
-  if [ "$GUI" = 1 ]; then dialog "$1" "OK" >/dev/null; else echo "$1"; fi
-}
-# ask QUESTION YES_BUTTON : succeeds only after a clear yes.
+# --- Talking to the user -------------------------------------------------------
+# tell LINE: a message for the Setup app, see mac-app/Setup.swift.
+tell() { if [ "$GUI" = 1 ]; then printf '%s\n' "$1" || true; fi; }
+say() { echo "==> $1" >>"$LOG"; if [ "$GUI" = 0 ]; then echo "==> $1"; fi; }
+# ask NAME TERMINAL_QUESTION YES_WORD: succeeds only after a clear yes.
 ask() {
   local reply=""
   if [ "$GUI" = 1 ]; then
-    [ "$(dialog "$1" "Cancel" "$2")" = "$2" ]
+    tell "ask $1"
+    read -r reply || reply=""
+    [ "$reply" = "yes" ]
   elif [ -t 0 ]; then
-    echo "$1"
-    read -r -p "$2? [y/N] " reply || reply=""
+    echo "$2"
+    read -r -p "$3? [y/N] " reply || reply=""
     case "$reply" in [Yy]*) return 0 ;; *) return 1 ;; esac
   else
-    echo "$1"
+    echo "$2"
     return 1
   fi
 }
-die() { echo "ERROR: $1" >>"$LOG"; alert "Setup failed: $1 (Details are in Library/Logs/SwissManagerMac.log)"; exit 1; }
+die() {
+  echo "ERROR: $1" >>"$LOG"
+  tell "error $1"
+  [ "$GUI" = 1 ] || echo "Setup failed: $1 (Details are in Library/Logs/SwissManagerMac.log)"
+  exit 1
+}
 stop() { echo "Stopped by the user." >>"$LOG"; [ "$GUI" = 1 ] || echo "Setup was stopped."; exit 0; }
 # People send this log to others, so take the user's name out of it.
 tidy_log() {
@@ -111,7 +96,7 @@ tidy_log() {
   LC_ALL=C sed -E -e "s|$HOME|~|g" -e "s#([Uu]sers[\\\\/]+)$me#\\1~#g" "$LOG" >"$TMP/log" && cat "$TMP/log" >"$LOG"
 }
 
-# One setup at a time; always remove temporary downloads.
+# --- One setup at a time, and tidying up ---------------------------------------
 # The lock is a link whose target is our process id, so one left behind by a
 # crash or power cut can be recognised and replaced.
 LOCK="$SUPPORT/.setup.lock"
@@ -124,132 +109,222 @@ if ! ln -s "$$" "$LOCK" 2>/dev/null; then
   ln -s "$$" "$LOCK" 2>/dev/null || die "Setup is already running."
 fi
 CURL_PID=""
+BACKUP="$SUPPORT/.backup-prefix"       # copy of the Windows side, licence included
+WINE_OLD="$SUPPORT/.old-wine"
+BACKUP_READY=0; WINE_SWAPPED=0; FINISHED=0
+put_back() {   # undo: the old Wine and the old Windows side return
+  if [ "$WINE_SWAPPED" = 1 ] && [ -d "$WINE_OLD" ]; then
+    rm -rf "$WINE_APP"; mv "$WINE_OLD" "$WINE_APP"; WINE_SWAPPED=0
+    if [ -f "$WINE_STAMP.old" ]; then mv -f "$WINE_STAMP.old" "$WINE_STAMP"; else rm -f "$WINE_STAMP"; fi
+  fi
+  if [ "$BACKUP_READY" = 1 ] && [ -d "$BACKUP" ]; then
+    rm -rf "$PREFIX"; mv "$BACKUP" "$PREFIX"; BACKUP_READY=0
+    echo "The copy from before this setup was put back." >>"$LOG"
+  fi
+}
 cleanup() {
   if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null || true; fi
+  if [ "$FINISHED" = 0 ] && { [ "$BACKUP_READY" = 1 ] || [ "$WINE_SWAPPED" = 1 ]; }; then
+    "$WINE_APP/Contents/Resources/wine/bin/wineserver" -k 2>/dev/null || true
+    put_back || true
+  fi
   tidy_log || true
-  rm -rf "$TMP" "$LOCK"   # the progress window closes when its file is gone
+  rm -rf "$TMP" "$LOCK" "$SUPPORT/.new-wine"
 }
 trap cleanup EXIT
-trap stop TERM INT
+trap stop TERM INT HUP
+trap '' PIPE   # the Setup window may close first
 trap 'die "A step stopped unexpectedly (line $LINENO)."' ERR
+caffeinate -i -w $$ >/dev/null 2>&1 &   # keep the Mac awake meanwhile
+
+echo "=== $(date '+%Y-%m-%d %H:%M:%S') Setup $SMM_VERSION, macOS $(sw_vers -productVersion), $(sysctl -n machdep.cpu.brand_string)" >>"$LOG"
 
 # Changing Wine or the program while it is open could damage unsaved work.
-if pgrep -u "$(id -u)" -f 'SwissManager\.exe' >/dev/null; then
-  die "Swiss-Manager is open. Save your tournament, quit Swiss-Manager, then run setup again."
-fi
+while pgrep -u "$(id -u)" -f 'SwissManager\.exe' >/dev/null; do
+  ask open "Swiss-Manager is open. Save your tournament and quit Swiss-Manager." "Carry on" || stop
+done
 
-if [ "$GUI" = 1 ]; then
-  if [ -f "$SUPPORT/exe-path" ] && [ -z "$INSTALLER" ]; then
-    case "$(dialog "Swiss-Manager is already installed. Your tournaments are kept.
+sha256() { shasum -a 256 "$1" 2>/dev/null | awk '{print $1}' || true; }   # empty when there is no file
 
-Update: download Swiss-Manager from swiss-manager.at again and install it over the old version.
-Repair: check the installation and fix what is missing." "Cancel" "Repair" "Update")" in
-      Update) UPDATE=1 ;;
-      Repair) ;;
-      *) stop ;;
-    esac
-  else
-    ask "Setup will download Wine and Swiss-Manager (about 200 MB) and install them. This can take several minutes. A window shows the progress." "Start" || stop
-  fi
-  progress -1 "Starting..."
-  ICON="$(find "$HERE" -maxdepth 1 -name '*.icns' | head -n 1)"
-  osascript -l JavaScript "$UI/progress.js" "$STATUS" "$$" "$ICON" >>"$LOG" 2>&1 &
-fi
+# Wine must fit on the disk before anything is downloaded.
+need_space() {   # gigabytes
+  while [ "$(df -Pk "$HOME" | awk 'NR == 2 {print $4}')" -lt $(($1 * 1000000)) ]; do
+    ask space "Not enough free space. Setup needs about $1 GB. Free up some space first." "Carry on" || stop
+  done
+}
 
-# fetch URL FILE [FROM TO TEXT] : download, moving the progress bar between two
-# percentages. The user can cancel meanwhile.
+# fetch URL FILE [resume]: one download. The user can cancel meanwhile.
 fetch() {
-  local total=0 have rc=0 from="${3:-0}" to="${4:-0}" text="${5:-Downloading}"
+  local total=0 have rc=0 more=()
+  if [ "${3:-}" = resume ]; then more=(-C -); else rm -f "$2"; fi
+  tell "cancel 1"
   if [ "$GUI" = 1 ]; then
-    total="$(curl -fsSIL --connect-timeout 30 "$1" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}' || echo 0)"
+    total="$(curl -fsSIL --connect-timeout 15 --max-time 30 "$1" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" {n = $2} END {print n + 0}' || true)"
   fi
-  curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 60 -o "$2" "$1" >>"$LOG" 2>&1 &
+  curl -fsSL --retry 3 --connect-timeout 15 --speed-limit 1000 --speed-time 45 ${more[@]+"${more[@]}"} -o "$2" "$1" >>"$LOG" 2>&1 &
   CURL_PID=$!
   while [ "$GUI" = 1 ] && kill -0 "$CURL_PID" 2>/dev/null; do
     have="$(stat -f %z "$2" 2>/dev/null || echo 0)"
-    if [ "$total" -gt 0 ]; then
-      progress $((from + (to - from) * have / total)) "$text ($((have / 1000000)) of $((total / 1000000)) MB)" 1
-    else
-      progress -1 "$text" 1
-    fi
+    if [ "$total" -gt 0 ]; then tell "bytes $have $total"; fi
     sleep 0.5
   done
   wait "$CURL_PID" || rc=$?
   CURL_PID=""
+  tell "cancel 0"
   return "$rc"
 }
 
 # 1. Architecture and Rosetta 2. hw.optional.arm64 is correct even inside Rosetta.
+APPLE_SILICON=0
 if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = "1" ]; then
   APPLE_SILICON=1
-  say "Apple Silicon Mac detected"
   if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-    TERMS="Swiss-Manager needs Rosetta 2, a free Apple component that is not on this Mac yet. Apple's software licence applies to it:
-$ROSETTA_TERMS
-
-Click Agree if you accept Apple's licence. Setup then installs Rosetta 2."
-    if [ "$GUI" = 1 ]; then
-      while :; do
-        case "$(dialog "$TERMS" "Cancel" "Read Licence" "Agree")" in
-          Agree) break ;;
-          "Read Licence") open "$ROSETTA_TERMS" ;;
-          *) stop ;;
-        esac
-      done
-    else
-      ask "$TERMS" "Agree" || die "Rosetta 2 is needed. Run setup again in Terminal and accept Apple's licence."
-    fi
+    ask rosetta "Swiss-Manager needs Rosetta 2, a free Apple component that is not on this Mac yet. Apple's software licence applies to it: $ROSETTA_TERMS" "Accept Apple's licence and install Rosetta 2" || stop
+    tell "step rosetta"
     say "Installing Rosetta 2"
-    softwareupdate --install-rosetta --agree-to-license >>"$LOG" 2>&1 || die "Rosetta 2 could not be installed."
+    softwareupdate --install-rosetta --agree-to-license >>"$LOG" 2>&1 || die "Rosetta could not be installed. Check your internet connection."
+  else
+    tell "here rosetta"
   fi
-else
-  APPLE_SILICON=0
-  say "Intel Mac detected"
 fi
 
 # 2. Wine. Homebrew disabled its Wine casks on 2026-09-01, so fetch the same
 #    Gcenx build directly and verify its checksum.
 WINEBIN="$WINE_APP/Contents/Resources/wine/bin"
-if [ ! -x "$WINEBIN/wine" ]; then
-  say "Downloading Wine" 2
-  fetch "$WINE_BASE/wine-stable-$WINE_VER-macos-x64.tar.xz" "$TMP/wine.tar.xz" 2 60 "Downloading Wine" ||
-    fetch "$WINE_BASE/wine-stable-$WINE_VER-osx64.tar.xz" "$TMP/wine.tar.xz" 2 60 "Downloading Wine" ||
-    die "Could not download Wine."
-  say "Unpacking Wine" 62
-  echo "$WINE_SHA256  $TMP/wine.tar.xz" | shasum -a 256 -c - >>"$LOG" 2>&1 || die "Wine checksum mismatch."
-  tar -xJf "$TMP/wine.tar.xz" -C "$TMP"
-  rm -rf "$WINE_APP"
-  mv "$TMP/Wine Stable.app" "$WINE_APP"
-  xattr -dr com.apple.quarantine "$WINE_APP" 2>/dev/null || true
-fi
+CPU_DLL="Contents/Resources/wine/lib/wine/x86_64-windows/wow64cpu.dll"
+WANTED="$WINE_VER $PATCH_SHA256"
+WINE_FILE="$SUPPORT/wine-$WINE_VER.tar.xz.part"   # kept when a download breaks off
+tell "step wine"
 
-# 3. Rosetta 2 fix. Without it Swiss-Manager closes seconds after opening on
-#     Apple Silicon, because Rosetta mishandles a 32-bit to 64-bit switch.
-sha256() { shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'; }
-if [ "$APPLE_SILICON" = 1 ]; then
-  TARGET="$WINEBIN/../lib/wine/x86_64-windows/wow64cpu.dll"
-  case "$(sha256 "$TARGET")" in
-    "$PATCH_SHA256") ;;   # already done
-    "$STOCK_SHA256")
-      say "Applying the Apple Silicon fix to Wine"
-      [ "$(sha256 "$PATCH")" = "$PATCH_SHA256" ] ||
-        die "The file wine-patch/wow64cpu.dll is missing or damaged. Download the complete project again."
-      if ! { cp "$PATCH" "$TARGET.new" && mv -f "$TARGET.new" "$TARGET"; }; then
-        die "Wine could not be patched."
+# Without this fix Swiss-Manager closes seconds after opening on Apple chips,
+# because Rosetta mishandles a 32-bit to 64-bit switch.
+patch_wine() {   # path of a Wine app
+  local target="$1/$CPU_DLL"
+  [ "$APPLE_SILICON" = 1 ] || return 0
+  if [ "$(sha256 "$target")" = "$PATCH_SHA256" ]; then return 0; fi
+  [ "$(sha256 "$target")" = "$STOCK_SHA256" ] || return 1
+  [ "$(sha256 "$PATCH")" = "$PATCH_SHA256" ] ||
+    die "The file wine-patch/wow64cpu.dll is missing or damaged. Download Setup again."
+  cp "$PATCH" "$target.new" && mv -f "$target.new" "$target"
+}
+wine_is_current() {
+  [ -x "$WINEBIN/wine" ] || return 1
+  if [ "$(cat "$WINE_STAMP" 2>/dev/null || true)" != "$WANTED" ]; then
+    # Versions before 1.0.0 did not note the Wine version. They all used this one.
+    [ ! -f "$WINE_STAMP" ] && [ "$WINE_VER" = "11.0_1" ] || return 1
+  fi
+  patch_wine "$WINE_APP" || return 1
+  printf '%s\n' "$WANTED" >"$WINE_STAMP"
+}
+wine_is_complete() { [ "$(sha256 "$WINE_FILE")" = "$WINE_SHA256" ]; }
+# For places with slow internet: a copy of Wine's file next to the downloaded
+# disk image, or next to this script, saves the download.
+find_local_wine() {
+  local name="wine-stable-$WINE_VER-macos-x64.tar.xz" folder
+  while read -r folder; do
+    if [ -f "$folder/$name" ] && [ "$(sha256 "$folder/$name")" = "$WINE_SHA256" ]; then
+      say "Using the Wine file next to Setup"
+      cp "$folder/$name" "$WINE_FILE"
+      return 0
+    fi
+  done < <(echo "$HERE"; hdiutil info 2>/dev/null | sed -n 's|^image-path *: *\(.*\)/[^/]*$|\1|p')
+  return 1
+}
+if ! wine_is_current; then
+  say "Downloading Wine"
+  need_space 3
+  if ! wine_is_complete && ! find_local_wine; then
+    while :; do
+      if fetch "$WINE_BASE/wine-stable-$WINE_VER-macos-x64.tar.xz" "$WINE_FILE" resume; then
+        if wine_is_complete; then break; fi
+        rm -f "$WINE_FILE"
+        die "The Wine download was damaged. Try again."
       fi
-      ;;
-    *) die "Wine is not the expected version. Delete Wine Stable.app in Library/Application Support/SwissManagerMac, then run setup again." ;;
-  esac
+      if wine_is_complete; then break; fi   # curl reports an error when nothing is left to load
+      need_space 1
+      ask offline "The download stopped. Check your internet connection." "Carry on" || stop
+      tell "step wine"
+    done
+  fi
+  say "Unpacking Wine"
+  tell "percent 100"
+  NEW_WINE="$SUPPORT/.new-wine"
+  rm -rf "$NEW_WINE" "$WINE_OLD"; mkdir "$NEW_WINE"
+  tar -xJf "$WINE_FILE" -C "$NEW_WINE"
+  xattr -dr com.apple.quarantine "$NEW_WINE" 2>/dev/null || true
+  patch_wine "$NEW_WINE/Wine Stable.app" || die "Wine is not the expected version. Download Setup again."
+  if [ -d "$WINE_APP" ]; then
+    WINEPREFIX="$PREFIX" "$WINEBIN/wineserver" -k 2>/dev/null || true
+    if [ -f "$WINE_STAMP" ]; then cp "$WINE_STAMP" "$WINE_STAMP.old"; fi
+    mv "$WINE_APP" "$WINE_OLD"
+    WINE_SWAPPED=1
+  fi
+  mv "$NEW_WINE/Wine Stable.app" "$WINE_APP"
+  printf '%s\n' "$WANTED" >"$WINE_STAMP"
+  rm -rf "$NEW_WINE"
 fi
 
 export WINEPREFIX="$PREFIX" WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0
+# winemenubuilder would put Windows shortcuts on the Mac's Desktop.
+export WINEDLLOVERRIDES="winemenubuilder.exe=d"
 wine_() { "$WINEBIN/wine" "$@" >>"$LOG" 2>&1; }
+# Wine saves its settings when it closes. Wait for that, but not for ever.
+settle() {
+  local n=0
+  "$WINEBIN/wineserver" -w & local pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    n=$((n + 1)); if [ "$n" -gt 60 ]; then "$WINEBIN/wineserver" -k 2>/dev/null || true; fi
+    sleep 0.5
+  done
+  wait "$pid" || true
+}
+
+# 3. Keep a copy of the Windows side before changing it. It holds the licence
+#    activation. On a Mac disk the copy is instant and takes almost no space.
+tell "step windows"
+find_exe() {   # folder of a Windows side
+  find "$1/drive_c" -type f -iname 'swissmanager*.exe' \
+    ! -iname '*setup*' ! -iname '*help*' ! -iname 'unins*' 2>/dev/null | head -n 1
+}
+# A fingerprint of the activation. The code itself is never shown or logged.
+licence() { grep -E '^"(CodeUC|CI)"=' "$1/user.reg" 2>/dev/null | sort | shasum -a 256 | awk '{print $1}'; }
+if [ -d "$BACKUP" ]; then   # left by a crash or power cut
+  if [ -n "$(find_exe "$PREFIX")" ] && [ "$(licence "$PREFIX")" = "$(licence "$BACKUP")" ]; then
+    rm -rf "$BACKUP"
+  else
+    say "Putting back the copy from an interrupted setup"
+    rm -rf "$PREFIX"; mv "$BACKUP" "$PREFIX"
+  fi
+fi
+LICENCE_BEFORE=""
+if [ -f "$PREFIX/user.reg" ]; then
+  say "Keeping a copy of your licence and settings"
+  settle
+  rm -rf "$BACKUP.part"
+  if ! cp -cR "$PREFIX" "$BACKUP.part" 2>/dev/null; then
+    rm -rf "$BACKUP.part"
+    need_space 2
+    cp -Rp "$PREFIX" "$BACKUP.part" || die "There was no room for a safety copy. Nothing was changed."
+  fi
+  mv "$BACKUP.part" "$BACKUP"
+  BACKUP_READY=1
+  LICENCE_BEFORE="$(licence "$BACKUP")"
+fi
 
 # 4. Dedicated prefix in Windows 10 mode.
-say "Preparing the Windows environment" 70
-wine_ wineboot -u || die "Could not create the Wine prefix."
+say "Preparing the Windows side"
+tell "percent 20"
+wine_ wineboot -u || die "The Windows side could not be created."
+tell "percent 50"
+{
+  printf 'REGEDIT4\n\n'
+  # Cmd+C, Cmd+V, Cmd+S and Cmd+P work. Option stays free for typing accents.
+  printf '[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]\n"LeftCommandIsCtrl"="y"\n"RightCommandIsCtrl"="y"\n'
+} >"$TMP/mac.reg"
+wine_ regedit /S "Z:${TMP//\//\\}\\mac.reg"
 wine_ winecfg -v win10
-"$WINEBIN/wineserver" -w
+settle
+tell "percent 65"
 
 # 4b. A printer inside Wine. Swiss-Manager quits at startup when Windows has no
 #     printer. Wine only offers the printers set up on the Mac, so a Mac without
@@ -263,19 +338,18 @@ PDF_DIR="$SUPPORT/pdf-printing"
 install_pdf() {
   local new="$TMP/pdf-printing"
   mkdir -p "$new" || return 1
-  tar -xJf "$PDF_SRC/ghostscript-arm64.tar.xz" -C "$new" 2>>"$LOG" || return 1
+  tar -xJf "$PDF_SRC/ghostscript.tar.xz" -C "$new" 2>>"$LOG" || return 1
   cp "$PDF_SRC/print-to-pdf" "$new/" && chmod 755 "$new/print-to-pdf" || return 1
   xattr -dr com.apple.quarantine "$new" 2>/dev/null || true
   "$new/ghostscript/bin/gs" --version >>"$LOG" 2>&1 || return 1
   rm -rf "$PDF_DIR" && mv "$new" "$PDF_DIR"
 }
-PDF_NOTE=""
-if [ "$APPLE_SILICON" = 1 ] && install_pdf; then
+if install_pdf; then
   # Wine runs this with /bin/sh, which fills in $HOME.
   PORT='|"$HOME/Library/Application Support/SwissManagerMac/pdf-printing/print-to-pdf"'
 else
   say "Printing to PDF is not available on this Mac"
-  PDF_NOTE=" Printing to PDF is not available on this Mac: use Excel export instead."
+  PDF_NOTE="Printing to PDF is not available on this Mac. Use Excel export instead."
 fi
 add_printer() {
   local spool="$PREFIX/drive_c/windows/system32/spool" lib="$WINEBIN/../lib/wine" src arch
@@ -363,6 +437,7 @@ PPD
   "$WINEBIN/wine" 'C:\windows\syswow64\reg.exe' query "$print\\Printers\\$PRINTER" /v Port 2>>"$LOG" | grep -qF "$PORT"
 }
 add_printer || die "The built-in printer could not be set up. Swiss-Manager cannot start without a printer."
+tell "percent 85"
 
 # 5. Tournaments go to ~/Swiss-Manager, which is what "Documents" opens inside
 #    Swiss-Manager. The Mac's own Documents folder is often synced to iCloud,
@@ -392,138 +467,176 @@ use_data_folder() {
   fi
   ln -s "$DATA" "$docs"
 }
-use_data_folder || die "Your tournaments could not be copied to the Swiss-Manager folder. Nothing was deleted. If your Mac asks for access to Documents, click Allow, then run setup again."
+use_data_folder || die "Your tournaments could not be copied to the Swiss-Manager folder. Nothing was deleted. If your Mac asks for access to Documents, click Allow, then try again."
+tell "percent 100"
 
 # 6. Swiss-Manager, from the official site or a file you supply.
-find_exe() {
-  find "$PREFIX/drive_c" -type f -iname 'swissmanager*.exe' \
-    ! -iname '*setup*' ! -iname '*help*' ! -iname 'unins*' 2>/dev/null | head -n 1
+# The version number stored in a Windows program.
+program_version() {
+  perl -0777 -ne 'if (/\xBD\x04\xEF\xFE\0\0\1\0(.{8})/s) { my ($a, $b) = unpack("VV", $1); printf "%d.%d.%d.%d", $a >> 16, $a & 65535, $b >> 16, $b & 65535 }' "$1" 2>/dev/null || true
 }
-# An unknown file may be a newer version, or damaged. The user decides.
+# Windows programs start with MZ and say where their second header, PE, is.
+is_program() {
+  perl -e 'open F, "<", $ARGV[0] or exit 1; binmode F; read F, $a, 64; exit 1 unless length $a == 64 && $a =~ /^MZ/;
+    seek F, unpack("V", substr $a, 60), 0; read F, $b, 4; exit($b eq "PE\0\0" ? 0 : 1)' "$1"
+}
+# Versions that work are listed by checksum in versions.txt. Anything else may be
+# newer, or damaged, so the user decides.
 check_version() {
-  if [ "$(sha256 "$1")" = "$SM_SHA256" ]; then return 0; fi
-  echo "Swiss-Manager file is not the tested one: $(sha256 "$1")" >>"$LOG"
+  local sum; sum="$(sha256 "$1")"
+  if grep -q "$sum" "$HERE/versions.txt" 2>/dev/null; then return 0; fi
+  if curl -fsSL --connect-timeout 10 --max-time 15 "$VERSIONS_URL" 2>/dev/null | grep -q "$sum"; then return 0; fi
+  echo "This Swiss-Manager file is not a tested one: $sum" >>"$LOG"
   [ "$ALLOW_UNTESTED" = 1 ] ||
-    ask "This is not the version of Swiss-Manager that this project was tested with ($SM_VER). It is probably newer. It may not work properly on a Mac.
-
-If you are not sure, or have a tournament soon, click Cancel." "Install Anyway"
+    ask "untested $(program_version "$1")" "This version of Swiss-Manager is newer than the one we tested. It will probably work, but don't try it right before a tournament." "Install anyway"
 }
-choose_file() {
-  osascript -e 'activate' -e 'POSIX path of (choose file with prompt "Choose the Swiss-Manager setup file you downloaded" of type {"exe"})' 2>/dev/null
+# 999 means that no language was chosen yet. Without a choice Swiss-Manager asks
+# at every start, so begin with the language of the Mac.
+set_language() {
+  local key='HKCU\Software\SwissManager' now mac n=1
+  now="$("$WINEBIN/wine" reg query "$key" /v LanguageUC 2>/dev/null | grep -o '0x[0-9a-f]*' || true)"
+  case "$now" in ""|0x3e7) ;; *) return 0 ;; esac
+  mac="$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[^a-zA-Z-]//gp' || true)"
+  case "$mac" in
+    de*) n=0 ;; fr*) n=3 ;; es*) n=9 ;; pt*) n=14 ;; it*) n=13 ;; ru*) n=12 ;;
+    pl*) n=7 ;; tr*) n=4 ;; uk*) n=26 ;; hu*) n=11 ;; cs*) n=5 ;; sv*) n=31 ;;
+    ro*) n=20 ;; hr*) n=8 ;; sk*) n=10 ;; sl*) n=2 ;; sr*) n=6 ;; da*) n=29 ;;
+    el*) n=15 ;; fa*) n=17 ;; vi*) n=21 ;; zh*) n=25 ;;
+  esac
+  wine_ reg add "$key" /v LanguageUC /t REG_DWORD /d "$n" /f || true
 }
-if [ -z "$(find_exe)" ] || [ -n "$INSTALLER" ] || [ "$UPDATE" = 1 ]; then
+if [ -z "$(find_exe "$PREFIX")" ] || [ -n "$INSTALLER" ] || [ "$UPDATE" = 1 ]; then
+  tell "step swiss"
   if [ -z "$INSTALLER" ]; then
-    say "Downloading Swiss-Manager" 80
-    LINK="$(curl -fsSL "$SM_PAGE" 2>>"$LOG" | grep -oE 'unload/SwissManagerUniCodeSetup\.exe[^"'"'"' <]*' | head -n 1 || true)"
-    URL="$SM_DIRECT"
-    if [ -n "$LINK" ]; then URL="https://swiss-manager.at/$LINK"; fi
+    say "Downloading Swiss-Manager"
     INSTALLER="$TMP/SwissManagerUniCodeSetup.exe"
-    if ! fetch "$URL" "$INSTALLER" 80 90 "Downloading Swiss-Manager"; then
-      if [ "$GUI" = 0 ]; then die "Could not download Swiss-Manager. Download it yourself and use --installer."; fi
-      ask "Swiss-Manager could not be downloaded. You can download it yourself from swiss-manager.at, then choose the file here." "Choose File" || stop
-      INSTALLER="$(choose_file)" || stop
-    fi
+    while :; do
+      # The page names the newest file. If it does not answer, use the usual address.
+      tell "cancel 1"
+      curl -fsSL --connect-timeout 10 --max-time 20 -o "$TMP/page" "$SM_PAGE" >>"$LOG" 2>&1 & CURL_PID=$!
+      wait "$CURL_PID" || true
+      CURL_PID=""
+      LINK="$(cat "$TMP/page" 2>/dev/null | grep -oE 'unload/SwissManagerUniCodeSetup\.exe[^"'"'"' <]*' | head -n 1 || true)"
+      URL="$SM_DIRECT"
+      if [ -n "$LINK" ]; then URL="https://swiss-manager.at/$LINK"; fi
+      if fetch "$URL" "$INSTALLER"; then break; fi
+      ask offline "Swiss-Manager could not be downloaded. Check your internet connection. You can also download it yourself and use --installer." "Carry on" || stop
+      tell "step swiss"
+    done
   fi
-  [ "$(head -c 2 "$INSTALLER")" = "MZ" ] || die "That file is not a Windows program."
+  if ! is_program "$INSTALLER"; then
+    die "The Swiss-Manager file is damaged or not a Windows program. Try again later."
+  fi
   check_version "$INSTALLER" || stop
-  say "Click through the Swiss-Manager installer and keep the suggested folder" 90
-  # No "wineserver -w" here: the installer may offer to start Swiss-Manager, and
-  # setup would then wait until the user quits it.
-  wine_ "$INSTALLER" || die "The Swiss-Manager installer did not finish."
+  tell "step installer"
+  say "Installing Swiss-Manager"
+  # Its installer has a quiet mode: /q1 shows no questions, /b0 never restarts.
+  # 12 means that it worked and Windows would like a restart.
+  # It takes seconds. After 5 minutes something is wrong, so show its windows.
+  RC=0; N=0
+  wine_ "$INSTALLER" /q1 /b0 & QUIET=$!
+  while kill -0 "$QUIET" 2>/dev/null; do
+    N=$((N + 1)); if [ "$N" -gt 600 ]; then "$WINEBIN/wineserver" -k 2>/dev/null || true; fi
+    sleep 0.5
+  done
+  wait "$QUIET" || RC=$?
+  if { [ "$RC" != 0 ] && [ "$RC" != 12 ]; } || [ -z "$(find_exe "$PREFIX")" ]; then
+    echo "The quiet installation ended with code $RC." >>"$LOG"
+    ask installer "The Swiss-Manager installer opens now. Click through it and keep the suggested folder." "Open the installer" || stop
+    tell "step installer"
+    wine_ "$INSTALLER" || die "The Swiss-Manager installer did not finish."
+  fi
 fi
-EXE="$(find_exe)"
+tell "step installer"
+EXE="$(find_exe "$PREFIX")"
 [ -n "$EXE" ] || die "Swiss-Manager was not found after installation."
-printf '%s\n' "$EXE" >"$SUPPORT/exe-path"
+set_language
+settle
+if [ -n "$LICENCE_BEFORE" ] && [ "$(licence "$PREFIX")" != "$LICENCE_BEFORE" ]; then
+  die "Your licence activation would have been lost, so everything was put back as it was."
+fi
 
 # 7. The macOS app.
-if [ ! -w "$APPS" ]; then APPS="$HOME/Applications"; mkdir -p "$APPS"; fi
-APP="$APPS/Swiss-Manager.app"
-say "Creating Swiss-Manager.app" 95
+say "Creating Swiss-Manager.app"
 NEW="$TMP/Swiss-Manager.app"
 mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources"
-
-cat >"$NEW/Contents/Info.plist" <<'PLIST'
+[ -f "$STARTER" ] || die "The file mac-app/build/Starter is missing. Run ./mac-app/build.sh first."
+cp "$STARTER" "$NEW/Contents/MacOS/Swiss-Manager"
+chmod 755 "$NEW/Contents/MacOS/Swiss-Manager"
+cp "$HERE/versions.txt" "$NEW/Contents/Resources/"
+cat >"$NEW/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>Swiss-Manager</string>
-  <key>CFBundleIdentifier</key><string>org.community.swissmanagermac</string>
-  <key>CFBundleVersion</key><string>1.0.0</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleIdentifier</key><string>$APP_ID</string>
+  <key>CFBundleVersion</key><string>$SMM_VERSION</string>
+  <key>CFBundleShortVersionString</key><string>$SMM_VERSION</string>
+  <key>SMMVersion</key><string>$SMM_VERSION</string>
+  <key>NSHumanReadableCopyright</key><string>Mac version made by Amisu Abdulsemiu Omotoyosi. Swiss-Manager by Heinz Herzog.</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleExecutable</key><string>launch.sh</string>
+  <key>CFBundleExecutable</key><string>Swiss-Manager</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
-  <key>LSMinimumSystemVersion</key><string>10.15</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <!-- No Dock icon for the starter itself; the Swiss-Manager window has one. -->
   <key>LSUIElement</key><true/>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>Swiss-Manager tournament</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>CFBundleTypeIconFile</key><string>AppIcon</string>
+    <key>LSItemContentTypes</key><array><string>$APP_ID.tournament</string></array>
+  </dict></array>
+  <key>UTExportedTypeDeclarations</key><array><dict>
+    <key>UTTypeIdentifier</key><string>$APP_ID.tournament</string>
+    <key>UTTypeDescription</key><string>Swiss-Manager tournament</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key>
+      <array><string>tunx</string><string>turx</string><string>tumx</string><string>tutx</string></array></dict>
+  </dict></array>
 </dict></plist>
 PLIST
-
-cat >"$NEW/Contents/MacOS/launch.sh" <<'LAUNCH'
-#!/bin/bash
-# Starts Swiss-Manager in its own Wine prefix. No Terminal window is involved.
-SUPPORT="$HOME/Library/Application Support/SwissManagerMac"
-WINE="$SUPPORT/Wine Stable.app/Contents/Resources/wine/bin/wine"
-EXE="$(cat "$SUPPORT/exe-path" 2>/dev/null)"
-if [ ! -x "$WINE" ] || [ ! -f "$EXE" ]; then
-  osascript -e 'display dialog "Swiss-Manager is not set up for this user. Please run the installer again." buttons {"OK"}' >/dev/null
-  exit 1
-fi
-# Only real errors go to the log, so that a crash can be diagnosed.
-export WINEPREFIX="$SUPPORT/prefix" WINEDEBUG=err+all,warn+seh,fixme-all MVK_CONFIG_LOG_LEVEL=0
-APP_BIN="$(cd "$(dirname "$0")" && pwd)/launch.sh"
-
-# Brings the open Swiss-Manager window to the front. Fails if there is none.
-ID="$(defaults read "${APP_BIN%/MacOS/launch.sh}/Info" CFBundleIdentifier)"
-show_window() {
-  local pid
-  pid="$(lsappinfo list | grep -A5 "bundleID=\"$ID\"" | grep 'type="Foreground"' | sed -n 's/.*pid = \([0-9]*\).*/\1/p' | head -n 1)"
-  [ -n "$pid" ] || return 1
-  osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($pid).activateWithOptions(3)" >/dev/null 2>&1
-  return 0
-}
-if show_window; then exit 0; fi   # it is already open
-cd "$(dirname "$EXE")" || exit 1
-mkdir -p "$HOME/Library/Logs"
-LOG="$HOME/Library/Logs/SwissManagerMac.log"
-# Keep the log from growing for ever (1 MB, one older copy).
-if [ "$(stat -f %z "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then mv -f "$LOG" "$LOG.old"; fi
-# Makes macOS treat the Wine window as this app: one Dock icon, right name.
-export CFProcessPath="$APP_BIN"
-nohup "$WINE" "$EXE" >>"$LOG" 2>&1 </dev/null &
-STARTED=$!
-# People send this log to others: when the program closes, take the user's name out.
-tidy_log() {
-  local new="$LOG.new"
-  LC_ALL=C sed -E -e "s|$HOME|~|g" -e "s#([Uu]sers[\\\\/]+)$(id -un)#\\1~#g" "$LOG" >"$new" && cat "$new" >"$LOG"
-  rm -f "$new"
-}
-(while kill -0 "$STARTED" 2>/dev/null; do sleep 2; done; tidy_log) >/dev/null 2>&1 </dev/null &
-# Stay until its window exists, so that an impatient second click does not open
-# it twice. Then bring the window to the front and leave.
-for _ in $(seq 1 45); do
-  sleep 1
-  if show_window || ! kill -0 "$STARTED" 2>/dev/null; then break; fi
-done
-LAUNCH
-chmod +x "$NEW/Contents/MacOS/launch.sh"
 
 # Icon: read from the installed program, or a plain chessboard if that fails.
 make_icon() {
   rm -rf "$TMP/AppIcon.iconset"
   mkdir -p "$TMP/AppIcon.iconset"
-  osascript -l JavaScript "$UI/icon.js" "$TMP/AppIcon.iconset" "$@" >>"$LOG" 2>&1 || return 1
+  osascript -l JavaScript "$HERE/mac-app/icon.js" "$TMP/AppIcon.iconset" "$@" >>"$LOG" 2>&1 || return 1
   iconutil -c icns "$TMP/AppIcon.iconset" -o "$NEW/Contents/Resources/AppIcon.icns" >>"$LOG" 2>&1
 }
 make_icon "$EXE" || make_icon ||
   cp /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns \
     "$NEW/Contents/Resources/AppIcon.icns" 2>/dev/null || true
+codesign -f -s - "$NEW" >>"$LOG" 2>&1 || true   # a local signature, so macOS can tell if it is damaged
 
-rm -rf "$APP" || die "The old Swiss-Manager.app could not be replaced."
-mv "$NEW" "$APP"
-touch "$APP"
+if [ ! -w "$APPS" ]; then APPS="$HOME/Applications"; mkdir -p "$APPS"; fi
+place_app() {   # folder
+  local app="$1/Swiss-Manager.app"
+  # Another account on this Mac may have installed it. The same app works for all.
+  if [ -d "$app" ] && [ "$(stat -f %u "$app")" != "$(id -u)" ] &&
+    cmp -s "$app/Contents/MacOS/Swiss-Manager" "$NEW/Contents/MacOS/Swiss-Manager"; then return 0; fi
+  if [ -e "$app" ]; then rm -rf "$app" 2>/dev/null || return 1; fi
+  ditto "$NEW" "$app" && touch "$app"
+}
+if ! place_app "$APPS"; then
+  mkdir -p "$HOME/Applications"
+  place_app "$HOME/Applications" || die "The old Swiss-Manager.app could not be replaced."
+fi
+printf '%s\n' "$EXE" >"$SUPPORT/exe-path"
+
+# Everything worked. After an update the copy stays, for "Go back a version".
+FINISHED=1
+if [ "$BACKUP_READY" = 1 ]; then
+  if [ "$UPDATE" = 1 ] || [ "$WINE_SWAPPED" = 1 ]; then
+    rm -rf "$SUPPORT/previous-version"; mv "$BACKUP" "$SUPPORT/previous-version"
+  else
+    rm -rf "$BACKUP"
+  fi
+fi
+rm -rf "$WINE_OLD" "$WINE_STAMP.old" "$WINE_FILE"
 echo "==> Finished" >>"$LOG"
-rm -f "$STATUS"
-alert "Swiss-Manager is ready. Open it from Applications or Spotlight.$PDF_NOTE"
+if [ -n "${PDF_NOTE:-}" ]; then tell "note $PDF_NOTE"; fi
+tell "ready"
+[ "$GUI" = 1 ] || echo "Swiss-Manager is ready. Open it from Applications or Spotlight. ${PDF_NOTE:-}"
