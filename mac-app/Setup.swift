@@ -404,7 +404,7 @@ final class SetupApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     Versions.latest { list in
       guard let list = list, isNewer(list.setup, than: Project.version), !self.model.running else { return }
       if alert("A newer Setup is available", "This is version \(Project.version). Version \(list.setup) is on the project page.", ["Get it", "Not now"]) == 0 {
-        NSWorkspace.shared.open(URL(string: Project.page + "/releases/latest")!)
+        NSWorkspace.shared.open(URL(string: Project.site + "/guide/install")!)
       }
     }
   }

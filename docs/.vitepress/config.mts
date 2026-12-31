@@ -5,7 +5,7 @@ const site = 'https://amisuabdul.github.io/swiss-manager-mac/'
 export default defineConfig({
   lang: 'en',
   title: 'Swiss-Manager for Mac',
-  description: 'Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open source and unofficial. Made by Amisu Abdulsemiu Omotoyosi.',
+  description: 'For chess arbiters: use Swiss-Manager on your Mac. Free and unofficial. Made by Amisu Abdulsemiu Omotoyosi.',
   base: '/swiss-manager-mac/',
   cleanUrls: true,
   lastUpdated: true,
@@ -22,15 +22,11 @@ export default defineConfig({
     search: { provider: 'local' },
     outline: [2, 3],
     nav: [
-      { text: 'Guide', link: '/guide/install', activeMatch: '/guide/' },
-      { text: 'Help', link: '/help/troubleshooting', activeMatch: '/help/' },
-      { text: 'Reference', link: '/reference/how-it-works', activeMatch: '/reference/' },
-      { text: '1.0.0', items: [
-        { text: "What's new", link: '/reference/whats-new' },
-        { text: 'All downloads', link: repo + '/releases' }
-      ] }
+      { text: 'Install', link: '/guide/install' },
+      { text: 'How to use it', link: '/guide/first-tournament', activeMatch: '/guide/(?!install)' },
+      { text: 'Help', link: '/help/troubleshooting', activeMatch: '/help/' }
     ],
-    sidebar: [
+    sidebar: { '/': [
       { text: 'Start here', items: [
         { text: 'What this is', link: '/guide/what-this-is' },
         { text: 'Install', link: '/guide/install' },
@@ -38,6 +34,7 @@ export default defineConfig({
         { text: 'Demo and licence key', link: '/guide/licence' }
       ] },
       { text: 'Everyday use', items: [
+        { text: 'Working with Excel', link: '/guide/excel' },
         { text: 'Tournament files', link: '/guide/files' },
         { text: 'Printing and sharing', link: '/guide/printing' },
         { text: 'The pawn menu', link: '/guide/pawn-menu' },
@@ -49,25 +46,29 @@ export default defineConfig({
         { text: 'Setup messages', link: '/help/messages' },
         { text: 'Which Macs work', link: '/help/tested' },
         { text: 'Questions', link: '/help/questions' },
-        { text: 'Report a problem', link: '/help/report' }
-      ] },
-      { text: 'Reference', items: [
+        { text: 'Report a problem', link: '/help/report' },
+        { text: 'Privacy', link: '/help/privacy' },
+        { text: "What's new", link: '/help/whats-new' }
+      ] }
+    ], '/reference/': [
+      { text: 'Back to the guide', link: '/guide/install' },
+      { text: 'For developers', items: [
         { text: 'How it works', link: '/reference/how-it-works' },
         { text: 'Files and folders', link: '/reference/files' },
         { text: 'Command line', link: '/reference/command-line' },
         { text: 'Check your download', link: '/reference/verify' },
-        { text: 'Privacy', link: '/reference/privacy' },
+        { text: 'Several Macs, slow internet', link: '/reference/several-macs' },
+        { text: 'Connections', link: '/reference/connections' },
+        { text: 'Full test list', link: '/reference/tested' },
         { text: 'Build it yourself', link: '/reference/build' },
         { text: 'Setup protocol', link: '/reference/protocol' },
-        { text: "What's new", link: '/reference/whats-new' },
         { text: 'Author and licences', link: '/reference/about' }
-      ] }
-    ],
-    socialLinks: [{ icon: 'github', link: repo }],
-    editLink: { pattern: repo + '/edit/main/docs/:path', text: 'Improve this page' },
+      ] },
+      { text: 'Source code on GitHub', link: repo }
+    ] },
     footer: {
       message: 'Unofficial: not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog.',
-      copyright: 'Made by Amisu Abdulsemiu Omotoyosi. MIT licence.'
+      copyright: 'Made by Amisu Abdulsemiu Omotoyosi. <a href="/swiss-manager-mac/reference/about">Author and licences</a> · <a href="/swiss-manager-mac/reference/how-it-works">For developers</a>'
     }
   }
 })

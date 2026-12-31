@@ -1,5 +1,7 @@
 # Setup messages
 
+Find the message you see on the left. Two words may be new: **Wine** is the free program that lets a Mac run Windows programs, and **Rosetta** is a part of macOS made by Apple. Setup takes care of both.
+
 | Message | What to do |
 | --- | --- |
 | **The download stopped** | Check your internet connection, then carry on. It continues where it stopped. |

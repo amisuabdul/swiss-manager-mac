@@ -1,31 +1,26 @@
 # Report a problem
 
-Reports are how this gets better. Good news helps too: if it works on your Mac, please say so.
+First try [Fix a problem](/help/troubleshooting). Most things are solved by **Repair**.
 
-## From the app
+## Send a report
 
-1. Click the pawn in the menu bar, then **Report a problem**. If Setup failed, click the same button there.
-2. Finder shows a zip file, and the form opens on GitHub.
-3. Write what happened and drag the zip file into the form.
+1. Click the pawn at the top of your screen, then **Report a problem**. If Setup failed, click the same button there.
+2. A folder opens with a report file, and your browser opens.
+3. If you don't see a form there, open [this one](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=problem.yml).
+4. Write what you did and what happened, drag the report file into the form and send it.
 
-The zip file has the log and the versions of macOS, your Mac, Swiss-Manager and this project. Your account name is taken out and your tournaments are not in it. Nothing is sent until you send the form.
+Nothing is sent until you send the form. The file says which Mac you have and what the program did. It doesn't contain your account name or your tournaments.
 
-## Without the app
-
-Use a form directly. You need a free GitHub account.
-
-- [Something doesn't work](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=problem.yml)
-- [It works on my Mac](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=works.yml)
-- [I have an idea](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=idea.yml)
-
-::: warning Reports are public
-Leave out licence codes and players' personal data, also in screenshots.
+::: info You need a free account for the form
+The form is on GitHub, the website where this project is kept. If you don't have an account there, ask somebody who does to send it for you.
 :::
 
-## Something that could harm people
+::: warning Everybody can read reports
+Leave out your installation code and players' personal data, also in pictures.
+:::
 
-Please report security problems [privately](https://github.com/amisuabdul/swiss-manager-mac/security/advisories/new).
+You can also open a form here: [Something doesn't work](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=problem.yml) · [It works on my Mac](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=works.yml) · [I have an idea](https://github.com/amisuabdul/swiss-manager-mac/issues/new?template=idea.yml)
 
 ## Questions about Swiss-Manager itself
 
-Pairing rules, orders and keys are for the [author of Swiss-Manager](https://swiss-manager.at/contact.aspx?lan=1). Please don't ask there about this Mac version.
+Orders, keys and pairing rules are for the [author of Swiss-Manager](https://swiss-manager.at/contact.aspx?lan=1). Please don't ask there about the Mac version.

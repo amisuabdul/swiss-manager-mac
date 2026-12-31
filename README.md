@@ -3,11 +3,13 @@
 
 # Swiss-Manager for Mac
 
-Run the Windows chess tournament program Swiss-Manager on your Mac. Free, open source, unofficial.
+For chess arbiters: use Swiss-Manager on your Mac. Free, open source, unofficial.
+
+### [Arbiters: go to the website to download and get help](https://amisuabdul.github.io/swiss-manager-mac/)
 
 **Made by Amisu Abdulsemiu Omotoyosi**
 
-[**Download for Mac**](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [Documentation](https://amisuabdul.github.io/swiss-manager-mac/guide/install) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
+[Download](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [For developers](https://amisuabdul.github.io/swiss-manager-mac/reference/how-it-works) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
 
 [![Checks](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml/badge.svg)](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml)
 </div>

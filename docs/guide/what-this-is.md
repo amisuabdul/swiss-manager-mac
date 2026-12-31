@@ -1,18 +1,20 @@
 # What this is
 
-[Swiss-Manager](https://swiss-manager.at) is a Windows program by Heinz Herzog that chess arbiters use to run tournaments: it pairs rounds, keeps the standings and publishes results on chess-results.com. There is no Mac version.
+[Swiss-Manager](https://swiss-manager.at) is the program by Heinz Herzog that arbiters use to pair rounds, keep standings and publish results on chess-results.com. It is made for Windows only.
 
-**Swiss-Manager for Mac** is a free project by Amisu Abdulsemiu Omotoyosi that makes the Windows program run on a Mac. It uses [Wine](https://www.winehq.org), free software that lets Windows programs run without Windows.
+**Swiss-Manager for Mac** lets you use that same program on a Mac. You don't need Windows. It is free, and made by Amisu Abdulsemiu Omotoyosi.
 
-## What it adds
+## What is the same
 
-- A Setup window that installs, updates, repairs and removes everything
-- A normal Mac app with one Dock icon, which opens tournament files with a double-click
-- Printing that works on current macOS
-- [The pawn menu](/guide/pawn-menu), with help for tournament day
+The menus, the pairings, the lists and the tournament files. If you know Swiss-Manager on Windows, you know it here.
 
-## What it doesn't do
+## What is different
 
-- It contains no Swiss-Manager files. Setup downloads them from swiss-manager.at.
-- It doesn't change the demo or the licence. Keys come from [swiss-manager.at](https://swiss-manager.at/order.aspx?lan=1) only.
-- It isn't supported by the author of Swiss-Manager. Please [report Mac problems here](/help/report), not there.
+- Printing opens [a small window](/guide/printing), where you can print, make a picture for WhatsApp or share the PDF.
+- A [pawn at the top of the screen](/guide/pawn-menu) helps on tournament day.
+- Your tournaments are in a folder called **Swiss-Manager** in your home folder.
+
+## Good to know
+
+- It is **unofficial**. The author of Swiss-Manager doesn't make or support it. Please [report Mac problems here](/help/report), not there.
+- Swiss-Manager itself is downloaded from its author's website. You buy the [key](/guide/licence) there too, as on Windows.

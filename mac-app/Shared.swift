@@ -6,6 +6,7 @@ import SwiftUI
 enum Project {
   static let author = "Amisu Abdulsemiu Omotoyosi"
   static let page = "https://github.com/amisuabdul/swiss-manager-mac"
+  static let site = "https://amisuabdul.github.io/swiss-manager-mac"
   static let versionsFile = "https://raw.githubusercontent.com/amisuabdul/swiss-manager-mac/main/versions.txt"
   static let appID = "io.github.amisuabdul.swiss-manager-mac"
   static var version: String { Bundle.main.object(forInfoDictionaryKey: "SMMVersion") as? String ?? "dev" }
@@ -262,18 +263,15 @@ func withoutUserName(_ text: String) -> String {
 
 enum Report {
   /// Makes a zip with the log and versions, shows it in Finder and opens the
-  /// form on GitHub. Nothing is sent by itself.
+  /// report page of the website. Nothing is sent by itself.
   static func start() {
     let choice = alert("Report a problem",
-      "This makes a file with the log and the version numbers of this Mac, macOS and Swiss-Manager. Your account name and your tournaments are not in it.\n\nFinder then shows the file, and the report form opens on GitHub, where you can write what happened and add the file. The report is public. Nothing is sent until you send it.",
+      "This makes a file that says which Mac you have and what the program did. Your account name and your tournaments are not in it.\n\nA folder then opens with the file, and a web page shows how to send it. Nothing is sent until you send it yourself.",
       ["Continue", "Cancel"])
     guard choice == 0 else { return }
     guard let zip = makeZip() else { alert("The report could not be made", "The log is in Library/Logs/SwissManagerMac.log."); return }
     NSWorkspace.shared.activateFileViewerSelecting([zip])
-    var form = URLComponents(string: Project.page + "/issues/new")!
-    form.queryItems = [URLQueryItem(name: "template", value: "problem.yml"), URLQueryItem(name: "mac", value: macDescription),
-                       URLQueryItem(name: "version", value: "Setup \(Project.version), Swiss-Manager \(swissVersion)")]
-    if let url = form.url { NSWorkspace.shared.open(url) }
+    NSWorkspace.shared.open(URL(string: Project.site + "/help/report")!)   // the page says how, so it can change without a new app
   }
   static var swissVersion: String { Paths.exe.flatMap(programVersion) ?? "not installed" }
   static func makeZip() -> URL? {
@@ -302,7 +300,7 @@ enum Report {
 func showAbout() {
   let text = NSMutableAttributedString(string: "Made by \(Project.author)\nUnofficial and open source. Swiss-Manager itself is by Heinz Herzog, who doesn't make or support this Mac version.\n",
                                        attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
-  text.append(NSAttributedString(string: "Project page on GitHub", attributes: [.link: URL(string: Project.page)!, .font: NSFont.systemFont(ofSize: 11)]))
+  text.append(NSAttributedString(string: "Website", attributes: [.link: URL(string: Project.site)!, .font: NSFont.systemFont(ofSize: 11)]))
   NSApp.activate(ignoringOtherApps: true)
   NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Swiss-Manager for Mac", .applicationVersion: Project.version, .version: "", .credits: text])
 }

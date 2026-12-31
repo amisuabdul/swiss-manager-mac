@@ -1,46 +1,37 @@
 # Install
 
-You need macOS 12 or newer, an internet connection and about 3 GB of free space. Check [which Macs work](/help/tested) first, above all if yours has an Intel chip.
+You do this once. You need an internet connection, about 3 GB of free space and the password you use to unlock your Mac.
+
+**Check your Mac first.** Click the Apple logo at the top left, then **About This Mac**. If it says **Intel**, read [Which Macs work](/help/tested) before you go on.
 
 ## 1. Download
 
-[Download Swiss-Manager-Mac-Installer.dmg](https://github.com/amisuabdul/swiss-manager-mac/releases/latest/download/Swiss-Manager-Mac-Installer.dmg), open it and double-click **Swiss-Manager Setup**.
+[**Download Swiss-Manager for Mac**](https://github.com/amisuabdul/swiss-manager-mac/releases/latest/download/Swiss-Manager-Mac-Installer.dmg)
+
+Open your **Downloads** folder and double-click **Swiss-Manager-Mac-Installer**. A window opens. Double-click **Swiss-Manager Setup** in it.
 
 ## 2. Allow it once
 
-macOS stops Setup the first time, because this free project has no paid Apple certificate.
+Your Mac now shows a warning. That is expected: Apple charges a yearly fee to remove it, and this free project hasn't paid it.
 
 1. Click **Done** on the warning.
-2. Open **System Settings**, then **Privacy & Security**.
-3. Scroll down, click **Open Anyway** and enter your password.
+2. Click the Apple logo, then **System Settings**, then **Privacy & Security**.
+3. Scroll down, click **Open Anyway** and enter your Mac's password.
 
-![The three steps, as shown in the disk image window](/open-anyway.png)
+![The three steps, as shown in the window you just opened](/open-anyway.png)
 
 ::: tip
-Only do this for a file that you downloaded from this project. You can also [check your download](/reference/verify).
+Only do this for the file from this website.
 :::
 
-## 3. Start setup
+## 3. Click Start setup
 
-Click **Start setup**. You can keep using your Mac while the pawn moves up the board.
+Setup does the rest. The pawn moves up the board, and you can use your Mac for other things. If your Mac needs one more part from Apple, Setup asks you to accept Apple's terms.
 
-| Square | What happens |
-| --- | --- |
-| e3 | Rosetta, a free part of macOS that Apple chips need. If it is missing, Setup asks you to accept Apple's licence. |
-| e4 | Downloads Wine, about 185 MB |
-| e5 | Prepares the Windows settings and printing |
-| e6 | Downloads Swiss-Manager from its author's website |
-| e7 | Installs it |
-| e8 | Ready |
+If the internet goes away, Setup carries on later from where it stopped.
 
-Then open **Swiss-Manager** from Applications or Spotlight.
+## 4. Open Swiss-Manager
 
-## Slow or no internet
+Open **Finder**, click **Applications** and double-click **Swiss-Manager**. To keep it at hand, drag it to the row of icons at the bottom of your screen.
 
-Setup carries on where a broken download stopped. For several Macs, or a club with slow internet, download the Wine file once:
-
-1. Get `wine-stable-11.0_1-macos-x64.tar.xz` from [this page](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.0_1).
-2. Put it in the same folder as the .dmg, for example on a USB stick.
-3. Open the .dmg from there. Setup finds the file, checks it and skips that download.
-
-Swiss-Manager itself, about 16 MB, still comes from the internet.
+Next: [make a practice tournament](/guide/first-tournament).

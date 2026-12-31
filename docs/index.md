@@ -1,29 +1,35 @@
 ---
 layout: home
 title: Swiss-Manager for Mac
-titleTemplate: Free and open source
+titleTemplate: For chess arbiters
 hero:
   name: Swiss-Manager on your Mac
-  tagline: Run the Windows chess tournament program without Windows. Free, open source and unofficial. Made by Amisu Abdulsemiu Omotoyosi.
+  tagline: For chess arbiters. The Swiss-Manager you know from Windows, on a Mac. Free and unofficial. Made by Amisu Abdulsemiu Omotoyosi.
   image: { src: /setup.png, alt: The Setup window with a Start setup button next to a chessboard }
   actions:
     - { theme: brand, text: Download for Mac, link: 'https://github.com/amisuabdul/swiss-manager-mac/releases/latest/download/Swiss-Manager-Mac-Installer.dmg' }
     - { theme: alt, text: How to install, link: /guide/install }
 features:
   - title: Setup does the work
-    details: One button downloads and installs everything. No Terminal, and it carries on after a lost connection.
+    details: Click one button. If the internet goes away, it carries on later.
     link: /guide/install
-  - title: Print, copy or share
-    details: Every printed list opens as a PDF, ready for your printer, a WhatsApp group or AirDrop.
+  - title: Use your Excel lists
+    details: How to bring in players from Excel, and send any list back.
+    link: /guide/excel
+  - title: Print or send to WhatsApp
+    details: Print the pairings, or copy them as a picture for your group.
     link: /guide/printing
   - title: Ready for round 1
     details: The pawn in the menu bar checks your rating list, printing and connection before you start.
     link: /guide/tournament-day
-  - title: Earlier copies
-    details: Go back to how a tournament was before the last pairing, without losing the current file.
+  - title: Undo a wrong pairing
+    details: Open the tournament as it was before. Your current file stays.
     link: /guide/files
+  - title: Stuck?
+    details: Find your problem in plain words, and what to click.
+    link: /help/troubleshooting
 ---
 
 ## Before you rely on it
 
-It has been tested by hand on one Mac: an M1 Pro with macOS 27. **Intel Macs are not known to work yet**, and nobody has run a real tournament with it. Try your whole tournament day first and keep a fallback nearby. [See what has been tested](/help/tested).
+It is new. It works on the one Mac we tried, and nobody has run a real tournament with it yet. **Older Macs with an Intel chip may not work.** [Check your Mac](/help/tested), practise first, and have a Windows PC ready for your first event.

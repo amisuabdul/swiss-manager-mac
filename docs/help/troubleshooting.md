@@ -20,7 +20,7 @@ Swiss-Manager needs a Windows printer to start, even if you never print. Setup a
 
 1. Look in **Swiss-Manager/Printed** in your home folder.
 2. Check that the printer **Print to file** is selected in Swiss-Manager.
-3. Click the pawn, then **Tournament check**. The Printing line shows whether PDFs can be made.
+3. Click the pawn, then **Tournament check**. The Printing line shows whether printing works.
 
 ## Pairing fails
 
@@ -48,7 +48,7 @@ Click the pawn, then **Settings**, and choose your language there.
 ## I can't find a tournament
 
 - Look in the **Swiss-Manager** folder in your home folder. The pawn's **Open my tournaments folder** opens it.
-- Files saved on drive C: are in a hidden folder. In Finder choose **Go > Go to Folder...** and enter `~/Library/Application Support/SwissManagerMac/prefix/drive_c`.
+- Did you save it on drive **C:**? Open it in Swiss-Manager with **File > Open**, then save it again under **Documents**.
 
 ## The pawn isn't there
 

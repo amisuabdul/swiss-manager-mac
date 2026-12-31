@@ -552,7 +552,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard Paths.exe != nil, FileManager.default.isExecutableFile(atPath: Paths.wineBin.appendingPathComponent("wine").path) else {
       let setup = URL(fileURLWithPath: "/Applications/Swiss-Manager Setup.app"), there = FileManager.default.fileExists(atPath: setup.path)
       if alert("Swiss-Manager is not set up for this account", there ? "Setup does this in a few minutes." : "Download Setup from the project page and run it.", [there ? "Open Setup" : "Open the page", "Quit"]) == 0 {
-        NSWorkspace.shared.open(there ? setup : URL(string: Project.page + "/releases/latest")!)
+        NSWorkspace.shared.open(there ? setup : URL(string: Project.site + "/guide/install")!)
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }; return
     }
@@ -742,7 +742,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Versions.latest { list in
       guard let list = list else { alert("The project page can't be reached", "Check your internet connection and try again."); return }
       if isNewer(list.setup, than: Project.version) {
-        if alert("Version \(list.setup) for Mac is ready", "You have \(Project.version). Download it, open Setup and click Repair.", ["Open the page", "Later"]) == 0 { NSWorkspace.shared.open(URL(string: Project.page + "/releases/latest")!) }
+        if alert("Version \(list.setup) for Mac is ready", "You have \(Project.version). Download it, open Setup and click Repair.", ["Open the page", "Later"]) == 0 { NSWorkspace.shared.open(URL(string: Project.site + "/guide/install")!) }
       } else if let best = list.tested.max(by: { isNewer($1, than: $0) }), isNewer(best, than: Report.swissVersion) {
         if alert("Swiss-Manager \(best) is ready", "You have \(Report.swissVersion). Quit Swiss-Manager, then click Update in Setup.", ["Open Setup", "Later"]) == 0 { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Swiss-Manager Setup.app")) }
       } else { alert("You are up to date", "Swiss-Manager \(Report.swissVersion), version \(Project.version) for Mac.") }

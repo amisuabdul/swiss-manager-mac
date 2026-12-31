@@ -2,13 +2,13 @@
 
 ## Where they are
 
-In the **Swiss-Manager** folder in your home folder. The pawn's **Open my tournaments folder** takes you there. In Swiss-Manager's own file window the same folder is called **Documents**.
+In a folder called **Swiss-Manager** in your home folder. The quickest way there: click the [pawn](/guide/pawn-menu) at the top of the screen. Its **Open my tournaments folder** takes you there. In Swiss-Manager's own file window the same folder is called **Documents**.
 
 | In Swiss-Manager | On your Mac |
 | --- | --- |
 | Documents | The Swiss-Manager folder in your home folder |
 | Drive Z: | Everything on your Mac |
-| Drive C: | Hidden folder of the Windows side. Don't save here. |
+| Drive C: | A hidden place. **Don't save here**, you would have trouble finding the file again. |
 
 Double-click a tournament file in Finder to open it. The endings are `.TUNx` and `.TURx` for single players, and `.TUMx` and `.TUTx` for teams.
 

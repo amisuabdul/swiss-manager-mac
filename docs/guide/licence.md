@@ -21,5 +21,5 @@ Connect to the internet, then:
 - **Remove** asks whether to keep it.
 
 ::: warning
-Never post your code in a report or a screenshot. Reports on GitHub are public.
+Never post your code in a report or a screenshot. Everybody can read reports.
 :::

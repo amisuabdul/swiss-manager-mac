@@ -2,7 +2,7 @@
 
 ## Is it free?
 
-Yes. The Mac version is free and open source. Swiss-Manager itself is a paid program with a free demo, see [Demo and licence key](/guide/licence).
+Yes. The Mac version is free. Swiss-Manager itself is a paid program with a free demo, see [Demo and licence key](/guide/licence).
 
 ## Is it allowed?
 
@@ -16,9 +16,13 @@ A key has been activated on a Mac and stayed active after a restart. How many co
 
 It is the same program with the same files, so the files are meant to work on both. Moving a tournament between a Mac and a Windows PC hasn't been tested here yet. Try it with a copy first.
 
-## Do I need Windows, Parallels or a virtual machine?
+## Do I need Windows?
 
 No.
+
+## Can I use my Excel lists?
+
+Yes, see [Working with Excel](/guide/excel).
 
 ## Does it work without internet?
 
@@ -30,7 +34,7 @@ Nobody has confirmed it yet. [Here is what is known](/help/tested).
 
 ## Will it work on the next macOS?
 
-Not certain. On Apple chips it needs Rosetta, and Apple has said that general Rosetta support ends after macOS 27. Check here before you install macOS 28.
+Not certain. Apple plans to remove a part that this project needs after macOS 27. Check here before you install macOS 28.
 
 ## Does it work on iPad?
 
@@ -38,4 +42,4 @@ No.
 
 ## Can I trust a file that macOS warns about?
 
-macOS warns because there is no paid Apple certificate, not because it found something. The code is public, GitHub builds the download from it, and you can [prove that yourself](/reference/verify).
+Your Mac warns because this project hasn't paid Apple's yearly fee, not because it found something bad. Everything in it is public, so anybody can look inside. Somebody technical can [check the download](/reference/verify) for you.

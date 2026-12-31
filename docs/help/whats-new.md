@@ -22,8 +22,8 @@
 
 **The project**
 
-- GitHub builds and signs the download, and tests every change
 - Forms to report problems, and this website
+- The download is built in public, so [anybody can check it](/reference/verify)
 
 **Known limits**
 
