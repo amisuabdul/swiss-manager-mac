@@ -13,6 +13,9 @@ SETUP="$WORK/root/Applications/Swiss-Manager Setup.app/Contents"
 mkdir -p "$SETUP/MacOS" "$SETUP/Resources" "$WORK/scripts" "$WORK/dmg" dist
 cp install.sh uninstall.sh "$SETUP/Resources/"
 cp -R wine-patch "$SETUP/Resources/"
+[ -f pdf-printing/ghostscript-arm64.tar.xz ] || { echo "Run ./pdf-printing/build.sh first." >&2; exit 1; }
+mkdir "$SETUP/Resources/pdf-printing"
+cp pdf-printing/{README.md,build.sh,parts.txt,print-to-pdf,ghostscript-arm64.tar.xz} "$SETUP/Resources/pdf-printing/"
 chmod +x "$SETUP/Resources/"*.sh
 
 cat >"$SETUP/Info.plist" <<PLIST

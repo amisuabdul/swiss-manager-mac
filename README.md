@@ -49,9 +49,10 @@ Save in your **Documents** folder, and back it up. In the Windows file window, y
 
 **Printing and PDF.**
 
-- **On paper:** add your printer in **System Settings > Printers & Scanners**, then quit and reopen Swiss-Manager. Your printer should then appear in its print window.
-- **As a PDF:** export the list from Swiss-Manager (Excel or HTML), open it on the Mac, then choose **File > Print > Save as PDF**.
-- **Print to file** saves a PostScript (`.ps`) file, not a PDF. Recent versions of macOS cannot open these without extra software, so use the PDF steps above instead.
+- **Print** in Swiss-Manager uses the printer called **Print to file**. It makes a PDF, saves it in the **Swiss-Manager/Printed** folder in your home folder, and opens it in Preview.
+- **On paper:** press **Cmd+P** in Preview and choose your printer.
+- **Which Macs:** this needs an Apple chip and macOS 27. On other Macs, Setup says that PDF printing is not available. Export the list to Excel instead, open it on the Mac and print from there.
+- **Printing straight to a Mac printer** from Swiss-Manager has not been tested.
 
 **Pairing check (Gacrux and Java/JaVaFo).** Create a test tournament with 8 players and pair round 1.
 
@@ -87,6 +88,7 @@ The same option helps if the automatic download fails.
 
     ./install.sh                  # install from source
     ./install.sh --with-homebrew  # install Homebrew without asking, for the original app icon
+    ./pdf-printing/build.sh       # build the PDF converter; run this before the other two
     ./build-release.sh            # build the .dmg (on macOS)
     ./uninstall.sh                # remove; asks before deleting data
 
@@ -94,4 +96,4 @@ Wine is the [Gcenx macOS build](https://github.com/Gcenx/macOS_Wine_builds), pin
 
 ## Licence
 
-MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. Swiss-Manager, Wine and Java keep their own licences.
+MIT, for the wrapper scripts only. The `wine-patch` folder is part of Wine and uses the GNU LGPL 2.1 or later. The PDF converter is Ghostscript, which uses the GNU AGPL 3 or later (see [pdf-printing](pdf-printing/README.md)). Swiss-Manager, Wine and Java keep their own licences.

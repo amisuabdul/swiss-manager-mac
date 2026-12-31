@@ -4,3 +4,5 @@ dist/
 *.dmg
 *.pkg
 .DS_Store
+pdf-printing/.downloads/
+pdf-printing/ghostscript-arm64.tar.xz

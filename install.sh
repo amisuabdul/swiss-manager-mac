@@ -13,7 +13,9 @@ WINE_SHA256="b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"
 # wine-patch/wow64cpu.dll and the Wine file it replaces. See wine-patch/README.md.
 PATCH_SHA256="19640b7a8b96c9079dcc0297eb7c66bacd5ee049867463c13166e500c2ba65e2"
 STOCK_SHA256="cbbf4d054d5488e19d82ea24e7c280c3408ee43b00fce708d1b559acada9d21e"
-PATCH="$(cd "$(dirname "$0")" && pwd)/wine-patch/wow64cpu.dll"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PATCH="$HERE/wine-patch/wow64cpu.dll"
+PDF_SRC="$HERE/pdf-printing"
 WINE_BASE="https://github.com/Gcenx/macOS_Wine_builds/releases/download/$WINE_VER"
 JRE_URL="https://api.adoptium.net/v3/installer/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse"
 SM_PAGE="https://swiss-manager.at/download.aspx?lan=1"
@@ -169,9 +171,30 @@ wine_ winecfg -v win10
 
 # 4b. A printer inside Wine. Swiss-Manager quits at startup when Windows has no
 #     printer. Wine only offers the printers set up on the Mac, so a Mac without
-#     one needs this built-in entry. It prints to a PostScript file. Nothing is
-#     changed in the Mac's own printer settings.
+#     one needs this built-in entry. Nothing is changed in the Mac's own printer
+#     settings. Wine prints PostScript, which macOS can no longer open, so each
+#     page is passed to pdf-printing/print-to-pdf, which makes a PDF of it.
+#     Where that converter cannot run, pages go to a PostScript file as before.
 PRINTER="Print to file"
+PORT="FILE:"
+PDF_DIR="$SUPPORT/pdf-printing"
+install_pdf() {
+  local new="$TMP/pdf-printing"
+  mkdir -p "$new" || return 1
+  tar -xJf "$PDF_SRC/ghostscript-arm64.tar.xz" -C "$new" 2>>"$LOG" || return 1
+  cp "$PDF_SRC/print-to-pdf" "$new/" && chmod 755 "$new/print-to-pdf" || return 1
+  xattr -dr com.apple.quarantine "$new" 2>/dev/null || true
+  "$new/ghostscript/bin/gs" --version >>"$LOG" 2>&1 || return 1
+  rm -rf "$PDF_DIR" && mv "$new" "$PDF_DIR"
+}
+PDF_NOTE=""
+if [ "$APPLE_SILICON" = 1 ] && install_pdf; then
+  # Wine runs this with /bin/sh, which fills in $HOME.
+  PORT='|"$HOME/Library/Application Support/SwissManagerMac/pdf-printing/print-to-pdf"'
+else
+  say "Printing to PDF is not available on this Mac"
+  PDF_NOTE=" Printing to PDF is not available on this Mac: use Excel export instead."
+fi
 add_printer() {
   local spool="$PREFIX/drive_c/windows/system32/spool" lib="$WINEBIN/../lib/wine" src arch
   for arch in x64 w32x86; do
@@ -229,6 +252,7 @@ PPD
 
   local print='HKEY_LOCAL_MACHINE\System\CurrentControlSet\Control\Print'
   local user='HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion' env
+  local port="${PORT//\"/\\\"}" default   # quotes are escaped in a .reg file
   {
     printf 'REGEDIT4\n\n'
     for env in "Windows x64" "Windows NT x86"; do
@@ -238,22 +262,23 @@ PPD
       printf '"Data File"="smmfile.ppd"\n"Datatype"="RAW"\n"Print Processor"="wineps"\n"Help File"=""\n"Monitor"=""\n\n'
     done
     printf '[%s\\Printers\\%s]\n' "$print" "$PRINTER"
-    printf '"Name"="%s"\n"Printer Driver"="%s"\n"Port"="FILE:"\n' "$PRINTER" "$PRINTER"
+    printf '"Name"="%s"\n"Printer Driver"="%s"\n"Port"="%s"\n' "$PRINTER" "$PRINTER" "$port"
     printf '"Print Processor"="wineps"\n"Datatype"="RAW"\n"Attributes"=dword:00000040\n'
     printf '"Description"=""\n"Location"=""\n"Parameters"=""\n"Separator File"=""\n"Share Name"=""\n'
     printf '"Priority"=dword:00000001\n"Default Priority"=dword:00000001\n"Status"=dword:00000000\n'
     printf '"StartTime"=dword:00000000\n"UntilTime"=dword:00000000\n\n'
-    printf '[%s\\Devices]\n"%s"="wineps.drv,FILE:"\n\n' "$user" "$PRINTER"
-    printf '[%s\\PrinterPorts]\n"%s"="wineps.drv,FILE:,15,45"\n\n' "$user" "$PRINTER"
+    printf '[%s\\Devices]\n"%s"="wineps.drv,%s"\n\n' "$user" "$PRINTER" "$port"
+    printf '[%s\\PrinterPorts]\n"%s"="wineps.drv,%s,15,45"\n\n' "$user" "$PRINTER" "$port"
     # Leave an existing default, such as a real Mac printer, alone.
-    if ! "$WINEBIN/wine" reg query "$user\\Windows" /v Device 2>/dev/null | grep -qE 'REG_SZ +[^ ]'; then
-      printf '[%s\\Windows]\n"Device"="%s,wineps.drv,FILE:"\n' "$user" "$PRINTER"
+    default="$("$WINEBIN/wine" reg query "$user\\Windows" /v Device 2>/dev/null | grep REG_SZ || true)"
+    if ! grep -qE 'REG_SZ +[^ ]' <<<"$default" || grep -qF "$PRINTER," <<<"$default"; then
+      printf '[%s\\Windows]\n"Device"="%s,wineps.drv,%s"\n' "$user" "$PRINTER" "$port"
     fi
   } >"$TMP/printer.reg"
   wine_ regedit /S "Z:${TMP//\//\\}\\printer.reg" || return 1
   "$WINEBIN/wineserver" -w
   # Read it back through the 32-bit side, which is what Swiss-Manager uses.
-  "$WINEBIN/wine" 'C:\windows\syswow64\reg.exe' query "$print\\Printers\\$PRINTER" /v Port 2>>"$LOG" | grep -q 'FILE:'
+  "$WINEBIN/wine" 'C:\windows\syswow64\reg.exe' query "$print\\Printers\\$PRINTER" /v Port 2>>"$LOG" | grep -qF "$PORT"
 }
 add_printer || die "The built-in printer could not be set up. Swiss-Manager cannot start without a printer."
 
@@ -426,4 +451,4 @@ rm -rf "$APP" || die "The old Swiss-Manager.app could not be replaced."
 mv "$NEW" "$APP"
 touch "$APP"
 say "Finished"
-alert "Swiss-Manager is ready. Open it from Applications or Spotlight.$JAVA_NOTE"
+alert "Swiss-Manager is ready. Open it from Applications or Spotlight.$JAVA_NOTE$PDF_NOTE"

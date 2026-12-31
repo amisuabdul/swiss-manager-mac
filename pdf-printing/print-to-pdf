@@ -1,0 +1,27 @@
+#!/bin/bash
+# Receives one printed document from Wine (PostScript, on standard input),
+# saves it as a PDF in ~/Swiss-Manager/Printed and opens it in Preview.
+GS="$(cd "$(dirname "$0")" && pwd)/ghostscript"
+OUT="$HOME/Swiss-Manager/Printed"
+PS="$(mktemp "${TMPDIR:-/tmp}/smm-print.XXXXXX")" || exit 1
+trap 'rm -f "$PS"' EXIT
+fail() {
+  osascript -e 'display dialog "The page could not be turned into a PDF. Use Excel export instead, then print from there." with title "Swiss-Manager" buttons {"OK"} default button 1' >/dev/null 2>&1
+  exit 1
+}
+cat >"$PS"
+[ -s "$PS" ] || exit 1
+mkdir -p "$OUT" || fail
+
+# Name the file after the list. Leave out characters that mean something else
+# in a file name or to Ghostscript.
+TITLE="$(LC_ALL=C sed -n 's/^%%Title: *//p;/^%%EndComments/q' "$PS" | head -n 1 | LC_ALL=C tr -cd 'A-Za-z0-9 ._-' | cut -c1-80)"
+BASE="$OUT/${TITLE:-Swiss-Manager} $(date '+%Y-%m-%d %H.%M.%S')"
+FILE="$BASE.pdf"; N=2
+while [ -e "$FILE" ]; do FILE="$BASE ($N).pdf"; N=$((N + 1)); done
+
+R="$GS/share"
+GS_LIB="$R/Resource/Init:$R/lib:$R/Resource/Font:$R/fonts" "$GS/bin/gs" \
+  -dSAFER -dBATCH -dNOPAUSE -q -sDEVICE=pdfwrite -sGenericResourceDir="$R/Resource/" \
+  -o "$FILE" "$PS" >/dev/null 2>&1 || { rm -f "$FILE"; fail; }
+[ -n "${SMM_PRINT_NO_OPEN:-}" ] || open -b com.apple.Preview "$FILE"
