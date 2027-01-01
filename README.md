@@ -5,11 +5,11 @@
 
 For chess arbiters: use Swiss-Manager on your Mac. Free, open source, unofficial.
 
-### [Arbiters: go to the website to download and get help](https://amisuabdul.github.io/swiss-manager-mac/)
+### [Arbiters: go to the website to download and get help](https://swiss-manager-mac.vercel.app/)
 
 **Made by Amisu Abdulsemiu Omotoyosi**
 
-[Download](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [For developers](https://amisuabdul.github.io/swiss-manager-mac/reference/how-it-works) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
+[Download](https://github.com/amisuabdul/swiss-manager-mac/releases/latest) · [For developers](https://swiss-manager-mac.vercel.app/docs/developers/how-it-works) · [What has been tested](TESTED.md) · [Report a problem](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose)
 
 [![Checks](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml/badge.svg)](https://github.com/amisuabdul/swiss-manager-mac/actions/workflows/checks.yml)
 </div>
@@ -75,7 +75,7 @@ In the **Swiss-Manager** folder in your home folder. In Swiss-Manager's own file
 
 **Try this first:** open **Swiss-Manager Setup** from Applications and click **Repair**. Your tournaments and your licence stay.
 
-More answers: [Fix a problem](https://amisuabdul.github.io/swiss-manager-mac/help/troubleshooting) · [Setup messages](https://amisuabdul.github.io/swiss-manager-mac/help/messages) · [Questions](https://amisuabdul.github.io/swiss-manager-mac/help/questions)
+More answers: [Fix a problem](https://swiss-manager-mac.vercel.app/docs/help/fix-a-problem) · [Setup messages](https://swiss-manager-mac.vercel.app/docs/help/messages) · [Questions](https://swiss-manager-mac.vercel.app/docs/help/questions)
 
 ## Remove it
 

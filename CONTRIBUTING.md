@@ -20,7 +20,7 @@ You need a Mac with Apple's Command Line Tools (`xcode-select --install`). GitHu
 | `pdf-printing` | turns printed lists into PDF files |
 | `wine-patch` | the fix for Apple chips |
 | `dmg` | how the disk image looks |
-| `docs` | the website; see [Build it yourself](https://amisuabdul.github.io/swiss-manager-mac/reference/build) |
+| `docs` | the old website, which sends readers to the new one; see [Build it yourself](https://swiss-manager-mac.vercel.app/docs/developers/build) |
 | `tests` | what GitHub runs |
 
 **Please never**

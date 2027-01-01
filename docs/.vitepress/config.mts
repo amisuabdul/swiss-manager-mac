@@ -2,6 +2,22 @@ import { defineConfig } from 'vitepress'
 
 const repo = 'https://github.com/amisuabdul/swiss-manager-mac'
 const site = 'https://amisuabdul.github.io/swiss-manager-mac/'
+
+/**
+ * The website moved to Vercel. These pages stay, because the app opens /guide/install and /help/report here:
+ * each one sends the reader on to the same page of the new website. So the app needs no change, also version 1.0.0.
+ */
+const newSite = 'https://swiss-manager-mac.vercel.app'
+const renamed: Record<string, string> = {
+  'index': '/', 'help/report': '/report', 'help/tested': '/docs/help/which-macs', 'help/troubleshooting': '/docs/help/fix-a-problem'
+}
+const everyday = ['excel', 'files', 'pawn-menu', 'printing', 'tournament-day', 'update']
+function movedTo(page: string) {
+  const path = page.replace(/\.md$/, ''), name = path.split('/').pop()!
+  return newSite + (renamed[path] ?? (path.startsWith('help/') ? `/docs/${path}`
+    : path.startsWith('reference/') ? `/docs/developers/${name}`
+    : path.startsWith('guide/') ? `/docs/${everyday.includes(name) ? 'everyday' : 'start'}/${name}` : '/'))
+}
 export default defineConfig({
   lang: 'en',
   title: 'Swiss-Manager for Mac',
@@ -9,6 +25,10 @@ export default defineConfig({
   base: '/swiss-manager-mac/',
   cleanUrls: true,
   lastUpdated: true,
+  transformHead: ({ page }) => [
+    ['link', { rel: 'canonical', href: movedTo(page) }],
+    ['meta', { 'http-equiv': 'refresh', content: `0; url=${movedTo(page)}` }]
+  ],
   sitemap: { hostname: site },
   head: [
     ['link', { rel: 'icon', href: '/swiss-manager-mac/icon.png' }],
