@@ -23,7 +23,9 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 | New installation while swiss-manager.at can't be reached | Uses the copy that comes with Setup |
 | Damaged file during an update | Refused, everything put back |
 | Licence key entered by its owner, then a restart | Stays active |
-| Repair and update, activation entry in the settings | Kept (tested with a made-up entry) |
+| Repair from 1.0.0 to 1.0.1 with a real licence and a tournament | Both kept |
+| Update, activation entry in the settings | Kept (tested with a made-up entry) |
+| Come back from a full-screen app to Swiss-Manager | It is in front again |
 | Go back to the previous version | Works |
 | 10 players, 4 rounds, paired in demo mode | Works |
 | Save, close and open a tournament; double-click a tournament file | Works |
