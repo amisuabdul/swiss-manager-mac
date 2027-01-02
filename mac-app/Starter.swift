@@ -1214,6 +1214,33 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       export("Results.XML", "Results", "Lagos Open", game(1, 1, 2) + game(2, 2, 1), 1)
       want("a new export is read by itself", t.waits("document.getElementById('round').value === '2'", seconds: 15))
       want("a new export does not reach the hall by itself", screen.map { t.waits("document.getElementById('screen').textContent.includes('Round1') && !document.getElementById('screen').textContent.includes('Round 2')", in: $0) } ?? false)
+      // Helpers' phones: over the network, through the arbiter tools, into a file for Swiss-Manager
+      func req(_ s: String) -> PhoneRequest.Read { PhoneRequest.read(Data(s.utf8)) }
+      want("reads a request in pieces and refuses bad ones", req("POST /api/result HTTP/1.1\r\nHost: a\r\nX-Key: k\r\nContent-Length: 4\r\n\r\nab") == .more && req("POST /api/result HTTP/1.1\r\nHost: a\r\nX-Key: k\r\nContent-Length: 2\r\n\r\n{}") == .done(PhoneRequest(method: "POST", path: "/api/result", host: "a", key: "k", body: "{}"))
+        && req("GET / HTTP/1.1\r\nContent-Length: 999999\r\n\r\n") == .bad && req("GET / HTTP/1.1\r\nContent-Length: -1\r\n\r\n") == .bad && req("DELETE / HTTP/1.1\r\n\r\n") == .bad && req(String(repeating: "x", count: 9000)) == .bad)
+      want("only addresses inside the hall", ["192.168.1.5", "10.0.0.2", "172.20.10.3"].allSatisfy(PhoneDoor.isLocal) && !["8.8.8.8", "172.32.0.1", "169.254.1.1", "x"].contains(where: PhoneDoor.isLocal))
+      t.web.evaluateJavaScript("document.getElementById('collectStart').click()")
+      let wait = Date(timeIntervalSinceNow: 8); while (t.door?.port ?? 0) == 0, Date() < wait { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+      let at = "127.0.0.1:\(t.door?.port ?? 0)"
+      func ask(_ path: String, _ body: [String: Any]? = nil, key: String = "", host: String? = nil) -> (Int, String) {
+        var q = URLRequest(url: URL(string: "http://\(at)\(path)")!, timeoutInterval: 6), out: (Int, String)?
+        if let b = body { q.httpMethod = "POST"; q.httpBody = try? JSONSerialization.data(withJSONObject: b) }
+        if !key.isEmpty { q.setValue(key, forHTTPHeaderField: "X-Key") }; if let h = host { q.setValue(h, forHTTPHeaderField: "Host") }
+        let s = URLSession(configuration: .ephemeral); s.dataTask(with: q) { d, r, _ in let x = ((r as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: d ?? Data(), as: UTF8.self)); DispatchQueue.main.async { out = x } }.resume()
+        while out == nil { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02)) }; return out!
+      }
+      func js(_ c: String) -> String { var v: String?; t.web.evaluateJavaScript(c) { x, _ in v = x as? String ?? "" }; while v == nil { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02)) }; return v! }
+      want("a phone gets its page, and no other file", ask("/").1.contains("Help with the results") && ask("/index.html").0 == 404 && ask("/../index.html").0 == 404)
+      want("another website is turned away", ask("/api/state", host: "evil.example:80").0 == 403)
+      let secret = js("resultsDesk.s.code"), joined = (try? JSONSerialization.jsonObject(with: Data(ask("/api/join", ["code": secret, "name": "Ada"]).1.utf8))) as? [String: Any], k = joined?["key"] as? String ?? ""
+      want("a phone waits for the arbiter", !k.isEmpty && ask("/api/state", key: k).1 == "{\"accepted\":false}" && ask("/api/result", ["round": 2, "board": 1, "result": "1-0"], key: k).0 == 403)
+      _ = js("resultsDesk.accept(resultsDesk.s.devices[0].id); ''")
+      want("a phone sends a result", ask("/api/state", key: k).1.contains("Иванов") && ask("/api/result", ["round": 2, "board": 1, "result": "1/2"], key: k).0 == 200)
+      let made = saved.appendingPathComponent("Results for round 2, x.xml"); _ = js("window.webkit.messageHandlers.app.postMessage({ save:'Results for round 2, x.xml', text:Tools.xml(2, resultsDesk.games, resultsDesk.now.entries, {}).text }); ''")
+      want("the file for Swiss-Manager is next to the exports", t.waits("document.getElementById('fileNote').textContent.includes('Results for round 2, x.xml')") && ((try? String(contentsOf: made, encoding: .utf8)) ?? "").contains("Round=\"2\" PlayerWhiteSNo=\"2\" PlayerBlackSNo=\"1\" Res=\"1/2\""))
+      want("that file is not taken for an export", Exports.look(made) == nil)
+      _ = js("document.getElementById('collectStop').click(); ''"); let off = Date(timeIntervalSinceNow: 3); while t.door != nil, Date() < off { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+      want("after Stop nobody can connect", t.door == nil && ask("/").0 == 0)
       t.closeHall(); want("the page knows that the hall window is closed", t.hall == nil && t.waits("hallIsClosed()")); t.close()
     } else { want("the arbiter tools are there", false) }
     want("counts down to the round", words(720).big == "12:00" && words(3725).big == "1:02:05" && words(59.4).big == "1:00" && words(59.4).last && !words(61).last && words(720).head == "Round 3 starts in"

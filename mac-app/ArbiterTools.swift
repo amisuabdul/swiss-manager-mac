@@ -13,6 +13,7 @@ enum Exports {
     let start = String(decoding: (try? h.read(upToCount: 1500)) ?? Data(), as: UTF8.self)
     guard let kind = ["Players", "Results"].first(where: { start.contains("<\($0)>") }) else { return nil }
     let name = start.range(of: "<Tournament [^>]*>", options: .regularExpression).map { String(start[$0]) } ?? ""
+    if name.isEmpty { return nil }   // for example the file with results that the arbiter tools made
     return Found(file: file, date: modified(file), kind: kind, name: name)
   }
   /// The newest results, and the newest players of the same tournament.
@@ -34,6 +35,7 @@ final class ToolsWindow: NSWindow, WKNavigationDelegate, WKUIDelegate, WKScriptM
   let web: WKWebView
   private let page: URL, folder: URL
   private(set) var hall: Hall?
+  private(set) var door: PhoneDoor?
   private var timer: Timer?, sent: [Exports.Found] = [], waiting: [Exports.Found] = [], ready = false, looking = false, awake: NSObjectProtocol?, notes: [NSObjectProtocol] = []
 
   /// In the app, or next to it when the app runs from the project's folder.
@@ -81,7 +83,7 @@ final class ToolsWindow: NSWindow, WKNavigationDelegate, WKUIDelegate, WKScriptM
     }
   }
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) { if w === web { ready = true; lookForFiles() } }
-  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { if w === web { ready = false; sent = []; w.reload() } }
+  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { if w === web { ready = false; sent = []; door?.stop(); door = nil; w.reload() } }
 
   // Nothing but this page opens here. Other links open in the browser.
   func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -119,7 +121,9 @@ final class ToolsWindow: NSWindow, WKNavigationDelegate, WKUIDelegate, WKScriptM
   }
   /// "print": a page in WebKit can't open the print window itself.
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-    guard m.body as? String == "print", m.frameInfo.isMainFrame else { return }
+    guard m.frameInfo.isMainFrame, m.webView === web else { return }
+    if let b = m.body as? [String: Any], let name = b["save"] as? String, let text = b["text"] as? String { return keep(name, text) }
+    switch m.body as? String { case "serve": return serve(); case "unserve": door?.stop(); door = nil; return; case "print": break; default: return }
     printing().runModal(for: self, delegate: self, didRun: #selector(printed(_:ok:context:)), contextInfo: nil)
   }
   func printing() -> NSPrintOperation {
@@ -127,8 +131,31 @@ final class ToolsWindow: NSWindow, WKNavigationDelegate, WKUIDelegate, WKScriptM
     let op = web.printOperation(with: i); op.jobTitle = "Arbiter tools"; op.view?.frame = NSRect(origin: .zero, size: i.paperSize)
     return op
   }
+  /// The file for Swiss-Manager goes next to the exported files. It never replaces another file.
+  private func keep(_ name: String, _ text: String) {
+    let place = sent.last?.file.deletingLastPathComponent() ?? folder, base = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".").replacingOccurrences(of: ".xml", with: "")
+    for n in 1...50 {
+      let file = place.appendingPathComponent(n == 1 ? "\(base).xml" : "\(base) (\(n)).xml")
+      if FileManager.default.fileExists(atPath: file.path) { continue }
+      do { try Data(text.utf8).write(to: file, options: .withoutOverwriting); web.callAsyncJavaScript("savedFile(name)", arguments: ["name": file.lastPathComponent], in: nil, in: .page); return } catch { break }
+    }
+    web.evaluateJavaScript("savedFile('', 'The file could not be saved. Print the list and type the results in.')")
+  }
+  private func serve() {
+    guard door == nil else { return }
+    door = PhoneDoor(page: page.deletingLastPathComponent().appendingPathComponent("phone.html"), answer: { [weak self] r, done in
+      guard let self = self, self.ready else { return done(503, "{}") }
+      self.web.callAsyncJavaScript("return collectRequest(method, path, body, key)", arguments: ["method": r.method, "path": r.path, "body": r.body, "key": r.key], in: nil, in: .page) { v in
+        guard case .success(let x) = v, let t = x as? String, let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any], let s = o["status"] as? Int,
+              let body = try? JSONSerialization.data(withJSONObject: o["body"] ?? [:]) else { return done(503, "{}") }
+        done(s, String(decoding: body, as: UTF8.self))
+      }
+    }, changed: { [weak self] a, why in self?.web.callAsyncJavaScript("serving(address, why)", arguments: ["address": a ?? "", "why": why ?? ""], in: nil, in: .page) })
+    door?.start()
+    if door == nil { web.evaluateJavaScript("serving('', 'A file is missing. Open Swiss-Manager Setup and click Repair.')") }
+  }
   @objc private func printed(_ op: NSPrintOperation, ok: Bool, context: UnsafeMutableRawPointer?) { web.evaluateJavaScript("printed()") }
-  override func close() { timer?.invalidate(); closeHall(); super.close() }
+  override func close() { timer?.invalidate(); door?.stop(); door = nil; closeHall(); super.close() }
 
   /// Used by the self-test: waits for a piece of JavaScript to become true.
   func waits(_ js: String, in view: WKWebView? = nil, seconds: Double = 8) -> Bool {

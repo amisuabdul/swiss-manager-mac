@@ -29,3 +29,28 @@ File > XML-Import > Import Player-Results finds the board by the two starting nu
 ## Not tested
 
 A real projector, an hour in a hall, Windows, Safari, Firefox, real phones, paper. No International Arbiter has read the checks yet.
+
+## Results from the hall
+
+`phone.html` is the page for helpers. On a Mac, `mac-app/PhoneDoor.swift` serves it in the local network on port 8642 (8643 or 8644 if that is taken), only while the arbiter collects results. All decisions are made in `index.html`; the door only carries requests to it.
+
+- A device gets in with the code in the QR link, and sees or sends something only after the arbiter accepts it.
+- The file for Swiss-Manager leaves out every board that had a result in the last export, and every board with two different results. Swiss-Manager would replace an existing result without asking.
+- It writes `1-0`, `1/2`, `0-1`, `1-0F`, `0-1F` and `0-0F`. Swiss-Manager 15.0.0.17 (demo, English) imported all six on the right boards; `tests/arbiter-tools/phones-after.xml` is its export afterwards.
+- The connection is plain HTTP, because there is no certificate for an address in a local network. Somebody in the same Wi-Fi with the right tools could read names and results, or copy a helper's key. Use a Wi-Fi with a password, and compare the results with the signed slips.
+
+### Connect another app
+
+Any app or website server in the same network can send results. Nothing needs to be registered. Use the address and the code that the arbiter sees, for example `http://192.168.1.20:8642/#abcdefghjk`.
+
+| Request | Send | Answer |
+| --- | --- | --- |
+| `POST /api/join` | `{"code":"abcdefghjk","name":"My app"}` | `{"key":"..."}`. The arbiter then sees the name and clicks Accept. |
+| `GET /api/state` | header `X-Key` | `{"accepted":false}`, or `accepted`, `event`, `round` and `boards` with `board`, `white`, `black`, `result`, `done` |
+| `POST /api/result` | header `X-Key`, `{"round":4,"board":12,"result":"1-0"}` | `{"ok":true}`. `"result":null` takes it back. |
+
+Errors come as `{"error":"..."}`: 400 not understood, 401 join first, 403 wrong code or not accepted yet, 404 no such board, 409 other round or already settled, 429 too many waiting, 503 not collecting now (try again later). A request may have at most 4 KB. A page in a browser can't use this from another website; an app or a server can.
+
+Without a connection, an app can give the arbiter a list to paste, one board in each line: `12;1-0`.
+
+**Not tested yet:** real phones, a hall Wi-Fi, more than two phones at once, and a real tournament.

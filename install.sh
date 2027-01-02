@@ -585,7 +585,7 @@ cp "$STARTER" "$NEW/Contents/MacOS/Swiss-Manager"
 chmod 755 "$NEW/Contents/MacOS/Swiss-Manager"
 cp "$HERE/versions.txt" "$NEW/Contents/Resources/"
 mkdir -p "$NEW/Contents/Resources/arbiter-tools"
-cp "$HERE/arbiter-tools/index.html" "$NEW/Contents/Resources/arbiter-tools/"
+cp "$HERE/arbiter-tools/"{index,phone}.html "$NEW/Contents/Resources/arbiter-tools/"
 cat >"$NEW/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

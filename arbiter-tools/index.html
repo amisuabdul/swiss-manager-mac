@@ -32,14 +32,16 @@ section.card { border-top:1px solid var(--line); padding:20px 0 } .row { display
 .hall .line { display:grid; align-items:center; gap:1cqw; border-bottom:1px solid #ccc; min-width:0 } .hall .line span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.25 } .hall .line .no { font-weight:700; color:#1f5c42 } .hall .line .mid { text-align:center; font-weight:700 } .hall .col { display:grid; min-width:0 }
 .hall .foot { font-size:1.5cqw; color:#444; padding-top:.6cqw } .hall .wait { display:grid; place-items:center; flex:1; font-size:3.4cqw; text-align:center; font-weight:600 }
 body.inhall { overflow:hidden; cursor:none } .sign { display:none }
-@media print { @page { margin:14mm } body { background:#fff; color:#000 } main > * { display:none !important } body.print-sign .sign { display:block !important; text-align:center } body.print-sign .sign h1 { font-size:34pt; margin:10mm 0 4mm } body.print-sign .sign p { font-size:18pt; max-width:none; margin:4mm 0 } body.print-sign .sign svg { width:120mm } body.print-checks #checks { display:block !important } body.print-checks #checks button, body.print-checks #checks .noprint { display:none !important } body.print-checks .ticks li { break-inside:avoid } }
+@media print { @page { margin:14mm } body { background:#fff; color:#000 } main > * { display:none !important } body.print-sign .sign { display:block !important; text-align:center } body.print-sign .sign h1 { font-size:34pt; margin:10mm 0 4mm } body.print-sign .sign p { font-size:18pt; max-width:none; margin:4mm 0 } body.print-sign .sign svg { width:120mm } body.print-checks #checks { display:block !important } body.print-checks #checks button, body.print-checks #checks .noprint { display:none !important } body.print-checks .ticks li { break-inside:avoid } body.print-desk #desk2, body.print-desk #collect { display:block !important } body.print-desk #collect > section:not(:nth-of-type(2)), body.print-desk #deskRows button, body.print-desk #deskRows select { display:none !important } body.print-desk tr { break-inside:avoid } }
+.onpaper { display:none } @media print { .onpaper { display:inline } }
+#deskRows button { min-height:36px; padding:4px 10px } #deskRows select { min-height:36px; height:36px } #deskRows .differ td { background:var(--warn-bg); color:var(--warn) } #deskRows .set { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
 </style>
 </head>
 <body>
 <main hidden id="desk">
   <h1>Arbiter tools</h1>
-  <p class="soft">For your tournament in Swiss-Manager. Unofficial. Your files stay on this computer: this page can't send anything.</p>
-  <nav role="tablist" aria-label="Tools"><button role="tab" data-tab="hall">Hall screen</button><button role="tab" data-tab="clock">Round clock</button><button role="tab" data-tab="phone">Follow on your phone</button><button role="tab" data-tab="checks">Checks</button></nav>
+  <p class="soft">For your tournament in Swiss-Manager. Unofficial. <span id="promise">Your files stay on this computer: this page can't send anything.</span></p>
+  <nav role="tablist" aria-label="Tools"><button role="tab" data-tab="hall">Hall screen</button><button role="tab" data-tab="clock">Round clock</button><button role="tab" data-tab="phone">Follow on your phone</button><button role="tab" data-tab="desk2">Results from the hall</button><button role="tab" data-tab="checks">Checks</button></nav>
 
   <div id="hall" role="tabpanel">
     <section class="card drop" id="drop">
@@ -76,6 +78,23 @@ body.inhall { overflow:hidden; cursor:none } .sign { display:none }
       <div id="code" hidden><div class="row"><div class="qr" id="qr"></div><div><p><b id="signName"></b></p><p class="soft">Scan it with your own phone first and look at the name of the tournament. This page can't check that for you.</p></div></div>
       <div class="row"><button class="main" id="sign">Print the sign</button><label><input type="checkbox" id="qrHall" checked> Show it on the hall screen too</label></div></div></section>
     <section class="card"><h2>Message for the group</h2><label class="f">You can change the text before you copy it<textarea id="msg" rows="5" cols="50"></textarea></label><div class="row"><button id="copy">Copy the message</button><span id="copied" class="soft" role="status"></span></div></section>
+  </div>
+
+  <div id="desk2" role="tabpanel" hidden>
+    <p id="noEvent">Open your tournament on the first page, <b>Hall screen</b>. Then you can collect its results here.</p>
+    <div id="collect" hidden>
+      <section class="card"><h2>Helpers with a phone</h2>
+        <p id="noPhones" class="soft">Phones can connect to the Mac app. On this page you can paste a list from another app or enter results yourself.</p>
+        <div id="phones" hidden><p class="soft">Helpers scan the code and you accept each phone. It works in the hall's Wi-Fi, also without internet. Phones see boards, names and results, nothing else.</p>
+          <div class="row"><button class="main" id="collectStart">Let phones connect</button><button id="collectStop" hidden>Stop</button></div><div class="warn" id="netNote" role="status" hidden></div>
+          <div class="row" id="joinBox" hidden><div class="qr" id="joinQr"></div><div><p>Scan this with a phone in the same Wi-Fi, or type<br><b id="joinUrl" style="overflow-wrap:anywhere"></b></p><p class="soft">Nothing happens on the phone? Some public Wi-Fi keeps devices apart. Turn on the hotspot of one phone, connect this Mac and the helpers to it, and start again. If the Mac asks about incoming connections, click Allow.</p></div></div>
+          <ul class="ticks" id="devices"></ul></div></section>
+      <section class="card"><h2 id="deskTitle"></h2><p id="deskState" role="status"></p><div class="scroll"><table><thead><tr><th>Board</th><th>White</th><th>Black</th><th>Result</th><th>From</th></tr></thead><tbody id="deskRows"></tbody></table></div></section>
+      <section class="card noprint"><h2>A list from another app</h2><p class="soft">Any system that gives you boards and results works. One board in each line, for example <b>12;1-0</b> or <b>12 ½-½</b>.</p><label class="f">List<textarea id="paste" rows="4" cols="40"></textarea></label><div class="row"><label class="f">Where it is from<input type="text" id="pasteName" maxlength="30" placeholder="Other app"></label><button id="pasteGo">Add to the results</button><span id="pasteNote" role="status"></span></div></section>
+      <section class="card noprint"><h2>Into Swiss-Manager</h2><p>Compare the results with the signed slips first. Then choose:</p>
+        <div class="row"><button class="main" id="makeFile">Make the file for Swiss-Manager</button><button id="printDesk">Print the list and type it in</button></div><div id="fileNote" class="warn" role="status" hidden></div>
+        <p class="soft">In Swiss-Manager, click <b>File</b>, <b>XML-Import</b>, <b>Import Player-Results (XML)</b>. Swiss-Manager replaces a result without asking, so the file leaves out every board that already had one in your last export. <b>Have you typed results since then? Export both files again first.</b></p></section>
+    </div>
   </div>
 
   <div id="checks" role="tabpanel" hidden>
@@ -181,7 +200,67 @@ const Tools = (() => {
     return best.t;
   }
   function svg(text, label) { const m = qr(text), n = m.length + 8; let d = ''; m.forEach((row, r) => row.forEach((x, c) => { if (x) d += `M${c + 4} ${r + 4}h1v1h-1z`; })); return `<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="${label}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path d="${d}"/></svg>`; }
-  return { read, join, byBoard, byName, pages, clock, link, qr, svg, hm, result };
+  // ---- Results from the hall ----
+  const PLAYED = ['1-0', '1/2', '0-1'], ALL = [...PLAYED, '1-0F', '0-1F', '0-0F'], WORDS = { '1-0':'1-0', '1/2':'½-½', '0-1':'0-1', '1-0F':'1-0, not played', '0-1F':'0-1, not played', '0-0F':'0-0, not played' }, plain = r => r.replace(':', '-');
+  /// One board: what Swiss-Manager has, what the arbiter chose, what the sources say.
+  function decide(game, sources, chosen) {
+    const said = Object.entries(sources || {}), values = [...new Set(said.map(([, v]) => v))], have = plain(game.res), got = chosen || (values.length === 1 ? values[0] : '');
+    if (!game.open) return { state:got && have !== got || values.length > 1 && !chosen ? 'wrong' : 'in', res:have, got, said };
+    if (chosen) return { state:'chosen', res:chosen, said };
+    return { state:!said.length ? 'missing' : values.length > 1 ? 'differ' : 'got', res:got, said };
+  }
+  /// The file for Import Player-Results. Only boards without a result in Swiss-Manager, and none where two sources differ.
+  function xml(round, games, entries, chosen) {
+    const rows = games.filter(g => g.open).map(g => [g, decide(g, entries[g.board], chosen[g.board])]).filter(([, d]) => d.state === 'got' || d.state === 'chosen');
+    return { count:rows.length, text:'<?xml version="1.0" encoding="UTF-8"?>\r\n<Results>\r\n' + rows.map(([g, d]) => ` <Result Round="${round}" PlayerWhiteSNo="${g.white.no}" PlayerBlackSNo="${g.black.no}" Res="${d.res}" />\r\n`).join('') + '</Results>\r\n' };
+  }
+  /// Lines such as "12;1-0", "Board 12: 1/2-1/2" or "12 Ade Bola 1:0 Eze". Gives back the lines it can't read.
+  function list(text) {
+    const out = {}, bad = [], F = { '+:-':'1-0F', '-:+':'0-1F', '-:-':'0-0F' };
+    for (const raw of text.split(/\r?\n/)) { const l = raw.trim(); if (!l) continue;
+      const b = l.match(/^\D{0,12}?(\d{1,4})(?=[\s;,:.)\t]|$)/), rest = b ? ' ' + l.slice(b[0].length).replace(/½/g, '1/2').replace(/0[.,]5/g, '1/2').replace(/["']/g, ' ').replace(/\s*([-–:])\s*/g, m => m.trim() === '' ? ' ' : ':') + ' ' : '';
+      const m = [...rest.matchAll(/(?<=[\s;,:.)\t])(1\/2:1\/2|1:0F?|0:1F?|0:0F|1\/2)(?=[\s;,.])/gi)], f = l.slice(b ? b[0].length : 0).match(/(?:^|[\s;,])(\+\s*[-:\/]?\s*-|-\s*[-:\/]?\s*\+|-\s*[:\/]\s*-)\s*$/);
+      let r = ''; if (b && m.length === 1 && !f) { r = m[0][1].toUpperCase(); r = r.startsWith('1/2') ? '1/2' : plain(r); } else if (b && f && !m.length) { const x = f[1].replace(/\s/g, ''); r = x[0] === '+' ? F['+:-'] : x.at(-1) === '+' ? F['-:+'] : F['-:-']; }
+      if (!r || (out[b[1]] && out[b[1]] !== r)) { bad.push(l); continue; } out[Number(b[1])] = r; }
+    return { results:out, bad };
+  }
+  /// The desk that phones and other apps talk to. It holds no names of players; those come from the open tournament.
+  class Desk {
+    constructor(saved, random) { this.random = random; this.s = { code:'', event:'', devices:[], rounds:{}, ...saved }; this.view = null; this.changed = () => {}; }
+    open(event) { if (this.s.event !== event.name) this.s = { code:this.s.code, event:event.name, devices:this.s.devices, rounds:{} }; this.event = event; this.round = event.rounds.at(-1); this.games = event.games(this.round).filter(g => !g.bye); }
+    get now() { return this.s.rounds[this.round] ||= { entries:{}, chosen:{} }; }
+    start() { this.s.code ||= this.random(10); this.changed(); return this.s.code; }
+    stop() { this.s.code = ''; this.s.devices = []; this.changed(); }
+    accept(id) { const d = this.s.devices.find(d => d.id === id); if (d) d.ok = true; this.changed(); }
+    /// What a removed phone said no longer counts.
+    remove(id) { this.s.devices = this.s.devices.filter(d => d.id !== id); for (const e of Object.values(this.now.entries)) delete e[id]; this.changed(); }
+    put(source, board, result) { const e = this.now.entries[board] ||= {}; if (result) e[source] = result; else delete e[source]; }
+    choose(board, result) { if (result) this.now.chosen[board] = result; else delete this.now.chosen[board]; this.changed(); }
+    add(name, results) { const open = new Map(this.games.map(g => [g.board, g])), id = 'list:' + name; let n = 0; const unknown = []; for (const [b, r] of Object.entries(results)) if (open.has(Number(b))) { this.put(id, Number(b), r); n++; } else unknown.push(b); this.changed(); return { n, unknown }; }
+    name(id) { return id.startsWith('list:') ? id.slice(5) : this.s.devices.find(d => d.id === id)?.name || 'a phone'; }
+    board(g) { return decide(g, this.now.entries[g.board], this.now.chosen[g.board]); }
+    /// Answers one request. The Mac app only carries it here. See arbiter-tools/README.md for other apps.
+    request(method, path, text, key) {
+      const no = (status, error) => ({ status, body:{ error } }), d = key && this.s.devices.find(d => d.key === key); let b = {};
+      if (!this.s.code || !this.event) return no(503, 'The arbiter is not collecting results now.');
+      if (method === 'POST') { try { b = JSON.parse(text); } catch { return no(400, 'This is not JSON.'); } if (!b || typeof b !== 'object') return no(400, 'This is not JSON.'); }
+      if (method === 'POST' && path === '/api/join') {
+        if (b.code !== this.s.code) return no(403, 'This code is old. Scan the code on the arbiter\'s computer again.');
+        const name = String(b.name ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 30); if (!name) return no(400, 'Type your name.'); if (this.s.devices.filter(d => !d.ok).length >= 30) return no(429, 'Too many phones are waiting. Ask the arbiter.');
+        const n = { id:this.random(8), key:this.random(32), name, ok:false }; this.s.devices.push(n); this.changed(); return { status:200, body:{ key:n.key } };
+      }
+      if (!d) return no(401, 'Join first.');
+      if (method === 'GET' && path === '/api/state') return { status:200, body:!d.ok ? { accepted:false } : { accepted:true, event:this.event.name, round:this.round, boards:this.games.map(g => { const x = this.board(g); return { board:g.board, white:g.white.name, black:g.black.name, result:x.state === 'in' || x.state === 'wrong' || x.state === 'chosen' ? x.res : this.now.entries[g.board]?.[d.id] || '', done:!g.open || x.state === 'chosen' }; }) } };
+      if (method === 'POST' && path === '/api/result') {
+        if (!d.ok) return no(403, 'The arbiter has not accepted this phone yet.'); if (b.round !== this.round) return no(409, `The arbiter has moved on to round ${this.round}. Tell the arbiter this result.`);
+        const g = this.games.find(g => g.board === b.board); if (!g) return no(404, 'This board is not in the round.'); if (b.result !== null && !ALL.includes(b.result)) return no(400, 'This result is not known.');
+        if (!g.open || this.now.chosen[g.board]) return b.result === this.board(g).res ? { status:200, body:{ ok:true } } : no(409, 'The arbiter has already settled this board. Tell the arbiter.');
+        this.put(d.id, g.board, b.result); this.changed(); return { status:200, body:{ ok:true } };
+      }
+      return no(404, 'Not found.');
+    }
+  }
+  return { Desk, decide, xml, list, WORDS, ALL, read, join, byBoard, byName, pages, clock, link, qr, svg, hm, result };
 })();
 </script>
 
@@ -246,6 +325,7 @@ function desk() {
 
   // In the Mac app the two files arrive by themselves. It looks in the Swiss-Manager folder.
   const app = window.inApp && window.webkit?.messageHandlers?.app; if (app) { $('how').textContent = 'Save both in your Swiss-Manager folder. They appear here by themselves, also after the next round.'; $('pick').firstChild.textContent = 'They are somewhere else'; $('pick').classList.remove('main'); }
+  if (app) $('promise').textContent = 'Nothing goes to the internet. Only phones you accept under "Results from the hall" see the pairings.';
   window.fromApp = files => take(files.map(t => ({ text:async () => t }))); window.hallIsClosed = () => !win || win.closed;
   const problem = t => { $('trouble').hidden = !t; $('trouble').textContent = t || ''; };
   async function take(files) {
@@ -253,7 +333,7 @@ function desk() {
       let players, results; for (const f of files) { const r = Tools.read(await f.text()); if (r.kind === 'players') { if (players) throw new Error('You chose the players twice. Choose one file of each kind.'); players = r; } else { if (results) throw new Error('You chose the results twice. Choose one file of each kind.'); results = r; } }
       const next = Tools.join(players, results), before = event ? round() : 0, was = event; event = next; problem('');
       const list = event.rounds; $('round').replaceChildren(...list.map(r => new Option('Round ' + r, r))); $('round').value = was && was.name === event.name && was.rounds.at(-1) === list.at(-1) && list.includes(before) ? before : list.at(-1);
-      $('showing').hidden = false; $('opened').textContent = `${event.name}: ${event.players.length} players, ${list.length} ${list.length === 1 ? 'round' : 'rounds'}. Read at ${Tools.hm(Date.now())}.`; fill(); look();
+      $('showing').hidden = false; $('opened').textContent = `${event.name}: ${event.players.length} players, ${list.length} ${list.length === 1 ? 'round' : 'rounds'}. Read at ${Tools.hm(Date.now())}.`; fill(); look(); collecting();
     } catch (e) { problem((e.name === 'NotReadableError' || e.name === 'NotFoundError' ? 'The file has changed or moved. Choose both files again.' : e.message) + (event ? ' The list you had is still here.' : '')); }
   }
   // Chrome and Edge may read the same two files again after a new export. Other browsers ask for them again.
@@ -286,7 +366,7 @@ function desk() {
     $('linkNote').textContent = r?.error || 'There is no internet now, so the link could not be tried. Scan the code when you are online.';
     if (r?.url) { $('qr').innerHTML = $('sQr').innerHTML = Tools.svg(r.url, 'Code for ' + r.url); $('signName').textContent = (event ? event.name : 'Tournament') + ', number ' + r.number + ' on chess-results.com'; $('sName').textContent = event ? event.name : 'Follow the tournament'; $('sLink').textContent = r.url.replace('https://', ''); } side(); message();
   }
-  $('link').oninput = code; $('qrHall').onchange = side; const print_ = c => { document.body.classList.add(c); if (app) app.postMessage('print'); else { print(); window.printed(); } }; window.printed = () => document.body.classList.remove('print-sign', 'print-checks'); $('sign').onclick = () => print_('print-sign'); $('printChecks').onclick = () => print_('print-checks');
+  $('link').oninput = code; $('qrHall').onchange = side; const print_ = c => { document.body.classList.add(c); if (app) app.postMessage('print'); else { print(); window.printed(); } }; window.printed = () => document.body.classList.remove('print-sign', 'print-checks', 'print-desk'); $('sign').onclick = () => print_('print-sign'); $('printChecks').onclick = () => print_('print-checks');
   let typed = false; function message() { if (typed) return; const r = round(), t = store().times[r]; $('msg').value = [event && event.name, `Round ${r}` + (t?.start ? ` starts at ${Tools.hm(t.start)}.` : '.'), store().link && `Pairings and results: ${store().link}`].filter(Boolean).join('\n'); }
   $('msg').oninput = () => { typed = $('msg').value.trim() !== ''; }; $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('msg').value); } catch { $('msg').select(); document.execCommand('copy'); } $('copied').textContent = 'Copied. Now paste it into the group.'; };
 
@@ -301,6 +381,30 @@ function desk() {
     $('ticks').replaceChildren(...LINES[k].map(([id, t]) => line(id, t)), ...s.own[k].map((t, i) => line('own:' + t, t, i + 1)));
   }
   $('which').onchange = ticks; $('add').onsubmit = e => { e.preventDefault(); const t = $('own').value.trim(), l = store().own[$('which').value]; if (t && !l.includes(t)) { l.push(t); save(); ticks(); } $('own').value = ''; }; $('clear').onclick = () => { delete store().ticks[$('which').value === 'pair' ? 'pair-' + round() : 'end']; save(); ticks(); };
+
+  // ---- Results from the hall ----
+  const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''), desk = window.resultsDesk = new Tools.Desk(keep.desk, random); let drawn = '';
+  desk.changed = () => { keep.desk = desk.s; save(); rows(); }; window.collectRequest = (m, p, t, k) => JSON.stringify(desk.request(m, p, t, k));
+  function collecting() { desk.open(event); $('noEvent').hidden = true; $('collect').hidden = false; $('phones').hidden = !app; $('noPhones').hidden = !!app; desk.changed(); }
+  function rows() {
+    if (!desk.event) return; const all = desk.games.map(g => [g, desk.board(g)]), n = k => all.filter(([, d]) => d.state === k).length, now = JSON.stringify([desk.s.devices, all.map(([g, d]) => [g.board, g.white.id, d]), desk.round]); if (now === drawn) return; drawn = now;
+    $('deskTitle').textContent = `${desk.event.name}, round ${desk.round}`; const differ = n('differ'), wrong = n('wrong'), ok = n('got') + n('chosen');
+    $('deskState').textContent = [`${n('in') + wrong} of ${all.length} boards are in Swiss-Manager.`, ok ? `${ok} more ${ok === 1 ? 'is' : 'are'} ready.` : '', n('missing') ? `${n('missing')} still missing.` : '', differ ? `${differ} with two different results: look at the slip and choose.` : '', wrong ? `${wrong} ${wrong === 1 ? 'differs' : 'differ'} from Swiss-Manager: look at the slip.` : ''].filter(Boolean).join(' ');
+    $('deskRows').replaceChildren(...all.map(([g, d]) => { const tr = el('tr'), set = el('div', undefined, 'set'), td = el('td'), from = [...new Set(d.said.map(([id, v]) => desk.name(id) + (d.state === 'differ' || d.state === 'wrong' ? ': ' + Tools.WORDS[v] : '')))].join(', ');
+      if (d.state === 'differ' || d.state === 'wrong') tr.className = 'differ';
+      if (!g.open) set.append(el('b', Tools.WORDS[d.res] || d.res), el('span', d.state === 'wrong' ? 'in Swiss-Manager' : '', 'soft'));
+      else { const s = el('select'); s.setAttribute('aria-label', `Result of board ${g.board}`); s.append(new Option(d.state === 'differ' ? 'Choose' : 'No result', ''), ...Tools.ALL.map(r => new Option(Tools.WORDS[r], r))); s.value = d.res; s.onchange = () => desk.choose(g.board, s.value); const p = el('b', Tools.WORDS[d.res] || '', 'onpaper'); set.append(s, p); }
+      td.append(set); tr.append(el('td', String(g.board)), el('td', g.white.name), el('td', g.black.name), td, el('td', d.state === 'chosen' ? 'you' + (from ? ', ' + from : '') : from)); return tr; }));
+    $('devices').replaceChildren(...desk.s.devices.map(v => { const li = el('li'), b = el('button', v.ok ? 'Remove' : 'Refuse'); li.append(el('span', v.name + (v.ok ? '' : ' wants to join'))); if (!v.ok) { const a = el('button', 'Accept', 'main'); a.onclick = () => desk.accept(v.id); li.append(a); b.style.marginLeft = '0'; } b.onclick = () => desk.remove(v.id); li.append(b); return li; }));
+  }
+  const net = t => { $('netNote').hidden = !t; $('netNote').textContent = t || ''; };
+  $('collectStart').onclick = () => { net(''); desk.start(); app.postMessage('serve'); }; $('collectStop').onclick = () => { desk.stop(); app.postMessage('unserve'); window.serving(''); };
+  // Called by the Mac app with the address, or with nothing when phones can't connect.
+  window.serving = (address, error) => { $('joinBox').hidden = !address; $('collectStop').hidden = !address && !error; $('collectStart').hidden = !!address || !!error; net(error); if (address) { const u = `${address}/#${desk.s.code}`; $('joinQr').innerHTML = Tools.svg(u, 'Code for helpers'); $('joinUrl').textContent = u; } };
+  $('pasteGo').onclick = () => { const l = Tools.list($('paste').value), name = $('pasteName').value.trim() || 'Other app', r = desk.add(name, l.results); $('pasteNote').textContent = `${r.n} ${r.n === 1 ? 'board' : 'boards'} added.` + (l.bad.length ? ` Not understood: ${l.bad.slice(0, 3).join(' | ')}${l.bad.length > 3 ? ' and more' : ''}.` : '') + (r.unknown.length ? ` Not in this round: board ${r.unknown.slice(0, 5).join(', ')}.` : ''); if (!l.bad.length && r.n) $('paste').value = ''; };
+  const fileNote = t => { $('fileNote').hidden = !t; $('fileNote').textContent = t || ''; }; window.savedFile = (name, error) => fileNote(error || `Saved as "${name}", next to the files you exported. Import it in Swiss-Manager now.`);
+  $('makeFile').onclick = () => { const x = Tools.xml(desk.round, desk.games, desk.now.entries, desk.now.chosen), name = `Results for round ${desk.round}, ${Tools.hm(Date.now()).replace(/[^0-9]+/g, '.')}.xml`; if (!x.count) return fileNote('There is no new result to bring in.'); if (app) app.postMessage({ save:name, text:x.text }); else { const a = el('a'); a.href = URL.createObjectURL(new Blob([x.text], { type:'text/xml' })); a.download = name; a.click(); fileNote(`"${name}" is in your downloads, with ${x.count} results. Import it in Swiss-Manager now.`); } };
+  $('printDesk').onclick = () => print_('print-desk');
 
   function fill() { $('link').value = store().link; typed = false; times(); code(); ticks(); }
   const tab = n => { ui = n; for (const b of document.querySelectorAll('nav button')) { b.setAttribute('aria-selected', b.dataset.tab === n); $(b.dataset.tab).hidden = b.dataset.tab !== n; } if (n === 'checks') ticks(); };
