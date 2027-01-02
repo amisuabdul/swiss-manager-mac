@@ -37,6 +37,8 @@ Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 
 **Tested by hand** on a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17.
 
+**Where this file comes from:** it was built on the maintainer's Mac from the code of this version, because GitHub had no free Mac that day. Versions 1.0.0 and 1.0.1 were built by GitHub. The checksums are in `SHA256SUMS.txt`.
+
 **Not known to work yet:** Macs with an Intel chip. Wine did not start on GitHub's Intel test machines, which have a macOS protection switched off that normal Macs have on. If you have an Intel Mac, please tell us how it goes.
 
 **Not tested yet:** Swiss-Manager on other macOS versions, a real tournament with the full version, players from an Excel file, printing on paper, a real projector, and results from real phones in the Wi-Fi of a hall. Try your whole tournament day before you rely on it, and keep a fallback nearby. [Full list](https://github.com/amisuabdul/swiss-manager-mac/blob/main/TESTED.md)
