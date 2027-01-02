@@ -3,6 +3,7 @@
 // Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. Licence: AGPL-3.0-or-later, see NOTICE.md.
 import AppKit
 import PDFKit
+import WebKit
 import SwiftUI
 
 let tournamentTypes = ["tunx", "turx", "tumx", "tutx"]
@@ -975,7 +976,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       add("Print the last list again", #selector(printAgain))
       menu.addItem(.separator())
     }
-    add("Tournament check", #selector(check)); add("Big screen for the hall", #selector(bigScreen)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
+    add("Tournament check", #selector(check)); add("Arbiter tools", #selector(tools)); add("Big screen for the hall", #selector(bigScreen)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
     menu.addItem(.separator())
     add("Settings", #selector(settings)); add("Look for updates", #selector(updates)); add("Report a problem", #selector(report)); add("About", #selector(about))
     if URL(string: Project.tip) != nil { add("Leave a tip", #selector(leaveTip)) }
@@ -998,6 +999,11 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     m.window = windows["Your list"]
   }
   @objc func printAgain() { newestPrint.map(showPrint) }
+  @objc func tools() {
+    if let w = windows["Arbiter tools"], w.isVisible { NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); return }
+    guard let w = ToolsWindow() else { _ = alert("The arbiter tools are missing", "Open Swiss-Manager Setup and click Repair. Your tournaments stay as they are."); return }
+    windows["Arbiter tools"] = w; NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
+  }
   @objc func bigScreen() {
     let lists = ((try? FileManager.default.contentsOfDirectory(at: Paths.printed, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []).filter { $0.pathExtension.lowercased() == "pdf" }.sorted { modified($0) > modified($1) }
     // Keep a running countdown when the window is opened again, and offer the new lists.
@@ -1187,6 +1193,29 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     want("copies one page as a picture", print.copied == 1 && print.page == 3 && board.data(forType: .png) != nil)
     print.turn(1); want("says copied only for the page that was copied", print.copied == 0)
     board.releaseGlobally(); pasted.first.map { try? fm.removeItem(at: $0.deletingLastPathComponent()) }
+    // The arbiter tools: finds the two files, shows them to the arbiter, and to the hall only after the button
+    let saved = dir.appendingPathComponent("Exports/Turniere"); try? fm.createDirectory(at: saved, withIntermediateDirectories: true)
+    func export(_ file: String, _ kind: String, _ event: String, _ rows: String, _ ago: Double) {
+      let u = saved.appendingPathComponent(file); try? "<?xml version=\"1.0\"?>\n<\(kind)>\n <Tournament Key=\"0\" Name=\"\(event)\"/>\n\(rows)</\(kind)>".write(to: u, atomically: true, encoding: .utf8)
+      try? fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -ago)], ofItemAtPath: u.path)
+    }
+    func game(_ round: Int, _ w: Int, _ b: Int) -> String { " <Result Round=\"\(round)\" PairingNo=\"1\" PlayerWhiteUniqueId=\"\(w)\" PlayerWhiteSNo=\"\(w)\" PlayerBlackUniqueId=\"\(b)\" PlayerBlackSNo=\"\(b)\" Res=\"\"/>\n" }
+    export("Players.XML", "Players", "Lagos Open", " <Player PlayerUniqueId=\"1\" PlayerSno=\"1\" Lastname=\"Ọlájídé\" Firstname=\"Túndé\"/>\n <Player PlayerUniqueId=\"2\" PlayerSno=\"2\" Lastname=\"Иванов\" Firstname=\"Пётр\"/>\n", 90)
+    export("Results.XML", "Results", "Lagos Open", game(1, 1, 2), 60); export("other.xml", "Players", "Another Open", "", 30); export("notes.xml", "Notes", "", "", 5)
+    want("finds the two exported files of one tournament", Exports.newest(in: dir.appendingPathComponent("Exports")).map(\.file.lastPathComponent) == ["Players.XML", "Results.XML"])
+    if let t = ToolsWindow(folder: dir.appendingPathComponent("Exports"), test: true) {
+      want("the arbiter tools read the files by themselves", t.waits("document.getElementById('frame').textContent.includes('Ọlájídé') && document.getElementById('frame').textContent.includes('Иванов')", seconds: 15))
+      t.web.evaluateJavaScript("document.getElementById('open').click()")
+      let end = Date(timeIntervalSinceNow: 5); while t.hall == nil, Date() < end { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+      let screen = t.hall?.contentView as? WKWebView
+      want("the hall waits for the button", screen.map { t.waits("document.getElementById('screen').textContent.includes('will appear here')", in: $0) } ?? false)
+      t.web.evaluateJavaScript("document.getElementById('show').click()")
+      want("the hall shows the round after the button", screen.map { t.waits("document.getElementById('screen').textContent.includes('Иванов')", in: $0) } ?? false)
+      export("Results.XML", "Results", "Lagos Open", game(1, 1, 2) + game(2, 2, 1), 1)
+      want("a new export is read by itself", t.waits("document.getElementById('round').value === '2'", seconds: 15))
+      want("a new export does not reach the hall by itself", screen.map { t.waits("document.getElementById('screen').textContent.includes('Round1') && !document.getElementById('screen').textContent.includes('Round 2')", in: $0) } ?? false)
+      t.closeHall(); want("the page knows that the hall window is closed", t.hall == nil && t.waits("hallIsClosed()")); t.close()
+    } else { want("the arbiter tools are there", false) }
     want("counts down to the round", words(720).big == "12:00" && words(3725).big == "1:02:05" && words(59.4).big == "1:00" && words(59.4).last && !words(61).last && words(720).head == "Round 3 starts in"
       && words(0).big == "Started" && words(-90, 15).small.contains("Default time") && HallModel.words(round: 3, start: nil, late: 15, now: ten).big == "3")
     want("reads charger and space", CheckModel.power("-InternalBattery-0 63%; discharging; 3:10", free: 9_000_000_000).fact == "On battery, 63%. Plug in your charger."

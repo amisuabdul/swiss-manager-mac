@@ -19,6 +19,6 @@ compile() {   # name, source files
   mv -f "$WORK/$name" "build/$name"
 }
 compile Setup Shared.swift Setup.swift & A=$!
-compile Starter Shared.swift KeepPlace.swift Starter.swift & B=$!
+compile Starter Shared.swift KeepPlace.swift ArbiterTools.swift Starter.swift & B=$!
 wait "$A"; wait "$B"
 echo "Built mac-app/build/Setup and mac-app/build/Starter"

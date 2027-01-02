@@ -20,7 +20,7 @@ input[type=text], input[type=url], input[type=datetime-local], input[type=number
 :focus-visible { outline:3px solid var(--mark); outline-offset:2px } .file input { position:absolute; opacity:0; width:1px; height:1px } .file:focus-within { outline:3px solid var(--mark); outline-offset:2px }
 nav { display:flex; gap:6px; flex-wrap:wrap; margin:22px 0 } nav button[aria-selected=true] { background:var(--go); border-color:var(--go); color:var(--go-ink) }
 section.card { border-top:1px solid var(--line); padding:20px 0 } .row { display:flex; gap:10px 12px; flex-wrap:wrap; align-items:center; margin-top:10px } label.f { display:grid; gap:4px; font-size:14px; font-weight:600 }
-.warn { background:var(--warn-bg); color:var(--warn); padding:10px 14px; border-radius:10px; margin-top:12px } .drop { background:var(--panel); border-radius:12px; padding:18px } .drop.over { outline:3px solid var(--mark) }
+.warn { background:var(--warn-bg); color:var(--warn); padding:10px 14px; border-radius:10px; margin-top:12px } .drop { background:var(--panel); border-radius:12px; padding:18px } section.drop { padding:18px 20px; border-top:0 } select { height:44px } .drop.over { outline:3px solid var(--mark) }
 .scroll { overflow-x:auto } table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums } td, th { text-align:left; padding:6px 10px 6px 0; border-bottom:1px solid var(--line) } th { font-size:14px; color:var(--soft) } td input { width:100% }
 .ticks { list-style:none; padding:0; margin:10px 0 } .ticks li { display:flex; gap:12px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--line) } .ticks input[type=checkbox] { width:24px; height:24px; margin:1px 0 0; accent-color:var(--go); flex:none } .ticks .auto { font-size:14px; color:var(--soft) } .ticks button { margin-left:auto; min-height:32px; padding:2px 10px; font-size:14px }
 #frame { aspect-ratio:16/9; width:min(100%,560px); position:relative; overflow:hidden; border-radius:10px; border:1px solid var(--line); margin-top:12px } .qr { background:#fff; padding:10px; border-radius:8px; width:170px }
@@ -44,8 +44,8 @@ body.inhall { overflow:hidden; cursor:none } .sign { display:none }
   <div id="hall" role="tabpanel">
     <section class="card drop" id="drop">
       <h2>Open your tournament</h2>
-      <p>In Swiss-Manager, click <b>File</b>, then <b>XML-Export</b>. Save <b>Export Players</b> and <b>Export Player Results</b>. Then choose both files here, or drag them here.</p>
-      <div class="row"><label class="file main">Choose the two files<input type="file" id="files" multiple accept=".xml,text/xml"></label><button id="again" hidden>Read them again</button><span id="opened" class="soft" role="status"></span></div>
+      <p>In Swiss-Manager, click <b>File</b>, then <b>XML-Export</b>. Save <b>Export Players</b> and <b>Export Player Results</b>. <span id="how">Then choose both files here, or drag them here.</span></p>
+      <div class="row"><label class="file main" id="pick">Choose the two files<input type="file" id="files" multiple accept=".xml,text/xml"></label><button id="again" hidden>Read them again</button><span id="opened" class="soft" role="status"></span></div>
       <div id="trouble" class="warn" role="alert" hidden></div>
     </section>
     <section class="card" id="showing" hidden>
@@ -244,6 +244,9 @@ function desk() {
   // Times and the code may change while a round is shown. The list itself only changes with the button.
   const side = () => { if (shown) { shown = { ...shown, times:store().times, link:$('qrHall').checked ? store().link : '' }; send(); } look(); };
 
+  // In the Mac app the two files arrive by themselves. It looks in the Swiss-Manager folder.
+  const app = window.inApp && window.webkit?.messageHandlers?.app; if (app) { $('how').textContent = 'Save both in your Swiss-Manager folder. They appear here by themselves, also after the next round.'; $('pick').firstChild.textContent = 'They are somewhere else'; $('pick').classList.remove('main'); }
+  window.fromApp = files => take(files.map(t => ({ text:async () => t }))); window.hallIsClosed = () => !win || win.closed;
   const problem = t => { $('trouble').hidden = !t; $('trouble').textContent = t || ''; };
   async function take(files) {
     try {
@@ -283,7 +286,7 @@ function desk() {
     $('linkNote').textContent = r?.error || 'There is no internet now, so the link could not be tried. Scan the code when you are online.';
     if (r?.url) { $('qr').innerHTML = $('sQr').innerHTML = Tools.svg(r.url, 'Code for ' + r.url); $('signName').textContent = (event ? event.name : 'Tournament') + ', number ' + r.number + ' on chess-results.com'; $('sName').textContent = event ? event.name : 'Follow the tournament'; $('sLink').textContent = r.url.replace('https://', ''); } side(); message();
   }
-  $('link').oninput = code; $('qrHall').onchange = side; const print_ = c => { document.body.classList.add(c); print(); document.body.classList.remove(c); }; $('sign').onclick = () => print_('print-sign'); $('printChecks').onclick = () => print_('print-checks');
+  $('link').oninput = code; $('qrHall').onchange = side; const print_ = c => { document.body.classList.add(c); if (app) app.postMessage('print'); else { print(); window.printed(); } }; window.printed = () => document.body.classList.remove('print-sign', 'print-checks'); $('sign').onclick = () => print_('print-sign'); $('printChecks').onclick = () => print_('print-checks');
   let typed = false; function message() { if (typed) return; const r = round(), t = store().times[r]; $('msg').value = [event && event.name, `Round ${r}` + (t?.start ? ` starts at ${Tools.hm(t.start)}.` : '.'), store().link && `Pairings and results: ${store().link}`].filter(Boolean).join('\n'); }
   $('msg').oninput = () => { typed = $('msg').value.trim() !== ''; }; $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('msg').value); } catch { $('msg').select(); document.execCommand('copy'); } $('copied').textContent = 'Copied. Now paste it into the group.'; };
 

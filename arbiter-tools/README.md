@@ -2,6 +2,8 @@
 
 One page for Mac and Windows: hall screen, round clock, a sign with a QR code, and checks. Not published yet.
 
+On a Mac, the app shows this page from the pawn menu (`mac-app/ArbiterTools.swift`) and finds the two files in the Swiss-Manager folder by itself.
+
 It reads two files that the arbiter saves in Swiss-Manager with File > XML-Export: **Export Players** and **Export Player Results**. It changes nothing in Swiss-Manager, can't send anything, and stores no player.
 
 ## What Swiss-Manager 15.0.0.17 exports

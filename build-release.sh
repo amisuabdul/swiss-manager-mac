@@ -24,11 +24,12 @@ trap 'rm -rf "$WORK"' EXIT
 
 APP="$WORK/Swiss-Manager Setup.app"
 RES="$APP/Contents/Resources"
-mkdir -p "$APP/Contents/MacOS" "$RES/mac-app/build" "$RES/pdf-printing" "$RES/wine-patch" dist
+mkdir -p "$APP/Contents/MacOS" "$RES/mac-app/build" "$RES/pdf-printing" "$RES/wine-patch" "$RES/arbiter-tools" dist
 cp mac-app/build/Setup "$APP/Contents/MacOS/Setup"
 cp mac-app/build/Starter "$RES/mac-app/build/"
 cp mac-app/icon.js "$RES/mac-app/"
 cp install.sh uninstall.sh versions.txt LICENSE NOTICE.md "$SWISS" "$RES/"
+cp arbiter-tools/index.html "$RES/arbiter-tools/"
 cp pdf-printing/{README.md,build.sh,print-to-pdf,ghostscript.tar.xz} "$RES/pdf-printing/"
 cp wine-patch/{README.md,COPYING.LIB,build.sh,wow64cpu-rosetta2.patch,wow64cpu.dll} "$RES/wine-patch/"
 iconutil -c icns dmg/SetupIcon.iconset -o "$RES/SetupIcon.icns"

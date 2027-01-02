@@ -7,6 +7,7 @@ Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 - A new tournament check. Your pawn moves up the board with each thing that is ready, and becomes a queen. It now also shows your latest tournament, your printer, and charger and space.
 - "In the hall": a second list to tick before you leave, from the practice tournament to the charger.
 - "Each round": a third list with the seven steps of a round, and a button for the next round.
+- Arbiter tools, in the pawn menu: pairings for the hall by board and by name, a round clock, a sign with a code for phones, and checks. Save the players and the results in Swiss-Manager with File > XML-Export, and they appear by themselves.
 - A new big screen for the hall: the pairings in large letters next to a clock that counts down to the round, with the default time if you want it. You can try it without a projector.
 - A bigger window after printing: a large preview you can click to enlarge, the name of your printer, and "Copy all pages" to paste every page into a WhatsApp group as pictures.
 - "Print a test page", to try the printer in the hall. Lists now print on the paper your Mac uses, A4 or US Letter.
