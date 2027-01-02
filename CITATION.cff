@@ -7,6 +7,6 @@ authors:
   - given-names: Amisu Abdulsemiu
     family-names: Omotoyosi
 repository-code: https://github.com/amisuabdul/swiss-manager-mac
-license: MIT
+license: AGPL-3.0-or-later
 version: 1.0.2
 date-released: 2027-01-02

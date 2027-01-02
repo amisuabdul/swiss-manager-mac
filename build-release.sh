@@ -28,7 +28,7 @@ mkdir -p "$APP/Contents/MacOS" "$RES/mac-app/build" "$RES/pdf-printing" "$RES/wi
 cp mac-app/build/Setup "$APP/Contents/MacOS/Setup"
 cp mac-app/build/Starter "$RES/mac-app/build/"
 cp mac-app/icon.js "$RES/mac-app/"
-cp install.sh uninstall.sh versions.txt LICENSE "$SWISS" "$RES/"
+cp install.sh uninstall.sh versions.txt LICENSE NOTICE.md "$SWISS" "$RES/"
 cp pdf-printing/{README.md,build.sh,print-to-pdf,ghostscript.tar.xz} "$RES/pdf-printing/"
 cp wine-patch/{README.md,COPYING.LIB,build.sh,wow64cpu-rosetta2.patch,wow64cpu.dll} "$RES/wine-patch/"
 iconutil -c icns dmg/SetupIcon.iconset -o "$RES/SetupIcon.icns"
@@ -41,7 +41,7 @@ cat >"$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>SMMVersion</key><string>$VERSION</string>
-  <key>NSHumanReadableCopyright</key><string>Copyright 2026 Amisu Abdulsemiu Omotoyosi. MIT licence.</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright 2026 Amisu Abdulsemiu Omotoyosi. GNU AGPL 3 or later.</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>Setup</string>

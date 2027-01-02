@@ -1,5 +1,5 @@
 // Parts used by both apps: Swiss-Manager Setup and Swiss-Manager (the starter).
-// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. MIT licence.
+// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. Licence: AGPL-3.0-or-later, see NOTICE.md.
 import AppKit
 import SwiftUI
 
@@ -303,6 +303,9 @@ func showAbout() {
   let text = NSMutableAttributedString(string: "Made by \(Project.author)\nUnofficial and open source. Swiss-Manager itself is by Heinz Herzog, who doesn't make or support this Mac version.\n",
                                        attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
   text.append(NSAttributedString(string: "Website", attributes: [.link: URL(string: Project.site)!, .font: NSFont.systemFont(ofSize: 11)]))
+  text.append(NSAttributedString(string: "   ", attributes: [.font: NSFont.systemFont(ofSize: 11)]))
+  text.append(NSAttributedString(string: "Licence and source code", attributes: [.link: URL(string: Project.page + "/blob/main/NOTICE.md")!, .font: NSFont.systemFont(ofSize: 11)]))
+  text.append(NSAttributedString(string: "\nFree software under the GNU AGPL, without warranty.", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor]))
   NSApp.activate(ignoringOtherApps: true)
   NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Swiss-Manager for Mac", .applicationVersion: Project.version, .version: "", .credits: text])
 }

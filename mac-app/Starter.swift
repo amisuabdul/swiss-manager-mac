@@ -1,6 +1,6 @@
 // Swiss-Manager.app: starts Swiss-Manager in Wine and stays until it closes.
 // Adds a pawn to the menu bar, with help for printing, copies and checks.
-// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. MIT licence.
+// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. Licence: AGPL-3.0-or-later, see NOTICE.md.
 import AppKit
 import PDFKit
 import SwiftUI

@@ -1,6 +1,6 @@
 // Swiss-Manager Setup: one window from start to finish. install.sh does the work;
 // this app shows its progress and passes on the user's answers.
-// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. MIT licence.
+// Part of Swiss-Manager for Mac, made by Amisu Abdulsemiu Omotoyosi. Licence: AGPL-3.0-or-later, see NOTICE.md.
 import AppKit
 import SwiftUI
 
