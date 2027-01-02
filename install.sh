@@ -1,6 +1,6 @@
 #!/bin/bash
 # Swiss-Manager for Mac: installs and updates everything. Unofficial.
-# Made by Amisu Abdulsemiu Omotoyosi. MIT licence.
+# Made by Amisu Abdulsemiu Omotoyosi. Licence: AGPL-3.0-or-later, see NOTICE.md.
 # Safe to run again: finished steps are skipped, tournament data is kept.
 set -Eeuo pipefail   # -E: the ERR trap below also covers functions
 

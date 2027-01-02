@@ -16,7 +16,7 @@ For chess arbiters: use Swiss-Manager on your Mac. Free and open source. Heinz H
 
 ![The Setup window](docs/public/setup.png)
 
-> Heinz Herzog, the author of Swiss-Manager, has agreed to this Mac version and to the copy that comes with Setup. He doesn't make it or support it, so it's unofficial. Setup downloads Swiss-Manager from swiss-manager.at. The disk image also carries an unchanged copy, with his permission, for when that site can't be reached. The copy is not in this repository, and the MIT licence doesn't cover it. Please don't ask the author of Swiss-Manager for help with this Mac version.
+> Heinz Herzog, the author of Swiss-Manager, has agreed to this Mac version and to the copy that comes with Setup. He doesn't make it or support it, so it's unofficial. Setup downloads Swiss-Manager from swiss-manager.at. The disk image also carries an unchanged copy, with his permission, for when that site can't be reached. The copy is not in this repository, and this project's licence doesn't cover it. Please don't ask the author of Swiss-Manager for help with this Mac version.
 
 ## What you get
 
@@ -91,6 +91,6 @@ Swiss-Manager runs in [Wine](https://www.winehq.org), using the [Gcenx build](ht
 
 ## Licence
 
-Copyright 2026 **Amisu Abdulsemiu Omotoyosi**. [MIT licence](LICENSE): use it, change it and share it, but keep this name and the licence with it.
+Copyright 2026 **Amisu Abdulsemiu Omotoyosi**. Free software under the [GNU AGPL, version 3 or later](LICENSE), from version 1.0.2. Use it for anything, also at paid tournaments. If you pass on a changed version, or let others use one over a network, share its source code under the same licence, keep the author's name and say that it was changed. The exact terms are in [NOTICE.md](NOTICE.md). Versions 1.0.0 and 1.0.1 stay under the MIT licence.
 
 `wine-patch` is part of Wine (GNU LGPL 2.1 or later), and the PDF converter is [Ghostscript](pdf-printing/README.md) (GNU AGPL 3 or later). Their source code is in **Swiss-Manager-Mac-Sources.tar** next to every download. Swiss-Manager belongs to its author and has its own licence.

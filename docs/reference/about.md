@@ -2,7 +2,7 @@
 
 **Swiss-Manager for Mac is made by Amisu Abdulsemiu Omotoyosi** ([amisuabdul on GitHub](https://github.com/amisuabdul)).
 
-Copyright 2026 Amisu Abdulsemiu Omotoyosi, under the [MIT licence](https://github.com/amisuabdul/swiss-manager-mac/blob/main/LICENSE). You may use, change and share it, but this name and the licence must stay with it.
+Copyright 2026 Amisu Abdulsemiu Omotoyosi, under the [GNU AGPL, version 3 or later](https://github.com/amisuabdul/swiss-manager-mac/blob/main/NOTICE.md). You may use, change and share it. If you pass on a changed version, share its source code too, keep this name and say that it was changed. Versions 1.0.0 and 1.0.1 stay under the MIT licence.
 
 ## Work by others
 
