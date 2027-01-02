@@ -29,4 +29,4 @@ You may use it for anything, also at paid tournaments, and you may change and sh
 
 ## Older versions
 
-Versions 1.0.0 and 1.0.1 were published under the MIT licence and stay under it. The AGPL applies from version 1.0.2.
+The downloads of versions 1.0.0 and 1.0.1 were published under the MIT licence and stay under it. The AGPL applies to everything published here after them, and to every version from 1.0.2.
