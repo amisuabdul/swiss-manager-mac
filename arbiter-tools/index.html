@@ -102,6 +102,8 @@ body.inhall { overflow:hidden; cursor:none } .sign { display:none }
     <section class="card"><div class="row noprint"><label class="f">Checks<select id="which"><option value="pair">Before each pairing</option><option value="end">After the last round</option></select></label><button id="printChecks">Print</button><button id="clear">Start again</button></div>
       <h2 id="checksTitle" style="margin-top:16px"></h2><ul class="ticks" id="ticks"></ul>
       <form class="row noprint" id="add"><input type="text" id="own" aria-label="Your own line" placeholder="Add your own line" maxlength="140"><button>Add</button></form></section>
+    <section class="card noprint"><h2>Check the rating file</h2><p class="soft">Swiss-Manager can save a rating file with gaps and not say so. Choose the file whose name starts with FIDE_Export. It's in your Swiss-Manager folder: SwissManagerUniCode, then Listen.</p>
+      <label class="f">Rating file<input type="file" id="ratingFile"></label><div id="rating" role="status"></div></section>
   </div>
   <div id="practice" role="tabpanel" hidden>
     <section class="card noprint"><h2>Practise with an invented tournament</h2><p class="soft">20 invented players, two rounds and ten tasks, from a late player to a wrong result. It works in the free demo of Swiss-Manager, and your real tournaments stay as they are. Plan about an hour.</p>
@@ -306,6 +308,106 @@ const Tools = (() => {
 </script>
 
 <script>
+// The rating file check. The website has the same code, with tests: src/lib/rating-file.mjs
+const RatingFile = (() => {
+/**
+ * Reads a rating file (TRF26, or the older TRF16) and says in plain words what is missing.
+ * It never changes the file, and it sends nothing anywhere.
+ * Columns and required fields: FIDE Handbook C.02.03 Appendix A, "Tournament Report File Format Version 2026".
+ * Swiss-Manager 15.0.0.17 writes all of these gaps without a warning, and its FIDE_Export_Logfile.TXT
+ * only names IDs that aren't in its rating list.
+ */
+
+/** Swiss-Manager writes TRF26 in UTF-8. Older files can be in a Windows alphabet, one byte for each letter. */
+function decode(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+}
+
+const part = (line, from, to) => line.slice(from - 1, to).join('').trim();
+const birthday = /^\d{4}([/.-]\d{1,2}([/.-]\d{1,2})?)?$/;
+const fits = (line) => /^\d*$/.test(part(line, 58, 68)) && (!part(line, 70, 79) || birthday.test(part(line, 70, 79))) && /^\d*(\.\d)?$/.test(part(line, 81, 84));
+
+/** Other programs count the columns in different ways when a name has special letters: take the one that fits. */
+function columns(line) {
+  const ways = [line.split(''), [...line], [...new TextEncoder().encode(line)].map((b) => String.fromCharCode(b))];
+  const found = ways.findIndex(fits);
+  if (found < 0) return null;
+  const way = ways[found]; way.label = found < 2 ? part(way, 15, 47) : line.slice(14).split(/\s{2,}/)[0].trim();
+  return way;
+}
+
+function date(text, short) {
+  const m = text.match(short ? /^(\d\d)[/.-](\d\d)[/.-](\d\d)$/ : /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
+  if (!m) return null;
+  const y = +m[1] + (short ? 2000 : 0), d = new Date(Date.UTC(y, m[2] - 1, +m[3]));
+  return d.getUTCMonth() === m[2] - 1 && d.getUTCDate() === +m[3] ? d.getTime() : null;
+}
+
+const list = (words) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+const many = (n, one, more) => n === 1 ? one : more.replace('#', n);
+
+/**
+ * { ok, name, players, rounds, problems: [{ id, title, who: [], fix, menu }], notes: [] }
+ * or { ok: false, error } if it isn't a rating file.
+ */
+function check(text, today = Date.now()) {
+  const lines = text.replace(/^\ufeff/, '').split(/\r\n|\r|\n/), info = {}, players = [], problems = [], notes = [];
+  let broken = 0;
+  for (const line of lines) {
+    const id = line.slice(0, 3);
+    if (id === '001' && /^001[ \d]/.test(line)) {
+      const c = columns(line);
+      if (!c || !/^\d+$/.test(part(c, 5, 8))) { broken++; continue; }
+      const rounds = [];
+      for (let at = 92; at <= c.length; at += 10) rounds.push({ against: +part(c, at, at + 3) || 0, result: part(c, at + 7, at + 7) });
+      players.push({ no: +part(c, 5, 8), name: c.label || `Player ${part(c, 5, 8)}`, fide: part(c, 58, 68).replace(/^0+/, ''), born: part(c, 70, 79), rounds });
+    } else if (/^\d{3} ?$/.test(line.slice(0, 4)) && !(id in info)) info[id] = line.slice(4);
+  }
+  if (!players.length) return { ok: false, error: broken ? "The players in this file can't be read. Export it again from Swiss-Manager." : "This isn't a rating file. Choose the file that Swiss-Manager saved, its name starts with FIDE_Export." };
+
+  const say = (id, title, who, fix, menu) => problems.push({ id, title, who, fix, menu });
+  const field = (id) => (info[id] ?? '').trim();
+  const data = 'Input > Set up tournament...', people = 'Input > Update players...';
+
+  // about the tournament
+  const about = [['012', 'the name of the tournament'], ['022', 'the city'], ['032', 'the federation']].filter(([id]) => !field(id)).map(([, word]) => word);
+  if (about.length) say('about', `Missing: ${list(about)}`, [], 'Fill it in.', data);
+  if (!field('102')) say('arbiter', 'There is no chief arbiter', [], 'Enter the chief arbiter.', data);
+
+  const start = date(field('042')), end = date(field('052')), played = Math.max(...players.map((p) => p.rounds.reduce((last, r, i) => r.against || r.result ? i + 1 : last, 0)));
+  const days = info['132'] ?? '', day = Array.from({ length: played }, (_, i) => days.slice(87 + i * 10, 95 + i * 10).trim());
+  const gaps = [!start && 'the first day', !end && 'the last day'].filter(Boolean), without = day.flatMap((d, i) => date(d, true) ? [] : [i + 1]);
+  if (without.length) gaps.push(without.length === played && played > 1 ? 'the day of every round' : `the day of ${many(without.length, 'round', 'rounds')} ${list(without.map(String))}`);
+  if (gaps.length) say('dates', `Dates are missing: ${list(gaps)}`, [], 'Enter the first and last day of the tournament under Set up tournament, and the day of each round here.', 'Input > Enter dates and times...');
+  const outside = start && end ? day.flatMap((d, i) => { const t = date(d, true); return t && (t < start || t > end) ? [i + 1] : []; }) : [];
+  if (start && end && end < start) say('order', 'The tournament ends before it starts', [], 'Correct the first or the last day.', data);
+  else if (outside.length) say('order', `${many(outside.length, 'Round', 'Rounds')} ${list(outside.map(String))}: the date is outside the tournament`, [], 'Correct the day of the round, or the first and last day of the tournament.', 'Input > Enter dates and times...');
+
+  // about the players
+  const no = players.filter((p) => !p.fide);
+  if (no.length) say('no-id', many(no.length, '1 player has no FIDE ID', '# players have no FIDE ID'), no.map((p) => p.name), "Look for the player in the FIDE rating list. If the player isn't there, your federation's rating officer can give an ID.", people);
+  const ids = new Map();
+  for (const p of players) if (p.fide) ids.set(p.fide, [...(ids.get(p.fide) ?? []), p]);
+  const same = [...ids.values()].filter((g) => g.length > 1);
+  if (same.length) say('same-id', many(same.length, 'The same FIDE ID is used twice', '# FIDE IDs are used more than once'), same.map((g) => `${g[0].fide}: ${list(g.map((p) => p.name))}`), 'Give each player the right ID, or remove a player who was entered twice.', people);
+  const year = new Date(today).getFullYear(), born = players.filter((p) => !birthday.test(p.born) || +p.born.slice(0, 4) < year - 120 || +p.born.slice(0, 4) > year);
+  if (born.length) say('born', many(born.length, '1 player has no date of birth', '# players have no date of birth'), born.map((p) => p.name), 'Enter the date of birth.', people);
+
+  // about the games: an opponent is there, but no result
+  const name = new Map(players.map((p) => [p.no, p.name])), open = new Map();
+  for (const p of players) p.rounds.forEach((r, i) => { if (r.against && !r.result) open.set([i + 1, ...[p.no, r.against].sort((a, b) => a - b)].join(), [i + 1, p.no, r.against]); });
+  if (open.size) say('result', many(open.size, '1 game has no result', '# games have no result'), [...open.values()].sort((a, b) => a[0] - b[0]).map(([round, a, b]) => `Round ${round}: ${name.get(a)} and ${name.get(b) ?? `player ${b}`}`), 'Enter the result. If nobody came to the board, enter a forfeit.', 'Input > Enter results...');
+  if (broken) say('broken', many(broken, "1 player line can't be read", "# player lines can't be read"), [], 'Export the file again from Swiss-Manager.');
+
+  const rounds = +field('142') || 0;
+  if (rounds > played) notes.push(`The file has ${played} of ${rounds} rounds. That's right for a monthly report of a long tournament. Otherwise, export it again with all rounds.`);
+  return { ok: !problems.length, name: field('012'), players: players.length, rounds: played, problems, notes };
+}
+return { decode, check };
+})();
+</script>
+
+<script>
 const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
 // ---- The hall: draws one snapshot. Used in its own window and in the small preview. ----
@@ -410,6 +512,15 @@ function desk() {
   $('link').oninput = code; $('qrHall').onchange = side; const print_ = c => { document.body.classList.add(c); if (app) app.postMessage('print'); else { print(); window.printed(); } }; window.printed = () => document.body.classList.remove('print-sign', 'print-checks', 'print-desk', 'print-practice'); $('sign').onclick = () => print_('print-sign'); $('printChecks').onclick = () => print_('print-checks');
   let typed = false; function message() { if (typed) return; const r = round(), t = store().times[r]; $('msg').value = [event && event.name, `Round ${r}` + (t?.start ? ` starts at ${Tools.hm(t.start)}.` : '.'), store().link && `Pairings and results: ${store().link}`].filter(Boolean).join('\n'); }
   $('msg').oninput = () => { typed = $('msg').value.trim() !== ''; }; $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('msg').value); } catch { $('msg').select(); document.execCommand('copy'); } $('copied').textContent = 'Copied. Now paste it into the group.'; };
+
+  // ---- The rating file ----
+  $('ratingFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; let r; try { r = RatingFile.check(RatingFile.decode(await f.arrayBuffer())); } catch { r = { error:"The file can't be opened." }; } e.target.value = '';
+    const out = [el('h3', r.error || (r.ok ? 'Nothing is missing' : r.problems.length === 1 ? '1 thing to correct' : `${r.problems.length} things to correct`))]; if (!r.error) out.push(el('p', `${r.name || f.name}: ${r.players} players, ${r.rounds} ${r.rounds === 1 ? 'round' : 'rounds'}`, 'soft'));
+    for (const p of r.problems || []) { const d = el('div'), ul = el('ul', undefined, 'steps'); ul.append(...p.who.map(w => el('li', w))); d.append(el('h3', p.title), ...(p.who.length ? [ul] : []), el('p', p.fix + (p.menu ? ' In Swiss-Manager: ' + p.menu.replace(' > ', ', then ').replace('...', '') + '.' : ''), 'soft')); out.push(d); }
+    for (const n of r.notes || []) out.push(el('p', n)); if (r.ok) out.push(el('p', "This looks for gaps. It can't know if a result or an ID is the right one.")); else if (!r.error) out.push(el('p', "Correct it in Swiss-Manager and export the file again. Don't change the file itself."));
+    $('rating').replaceChildren(...out);
+  };
 
   // ---- Checks ----
   const LINES = { pair:[['results', 'All results are in'], ['slips', 'The results match the signed slips'], ['late', 'Late players are entered'], ['gone', 'Players who left or asked for a bye are excluded'], ['copy', 'The tournament is saved, and there is a copy outside this computer']],

@@ -13,7 +13,7 @@ Tested on 2 January 2027 in the demo, in English, with invented players. The fil
 | | Players and results, XML | FIDE file, TRF26 |
 | --- | --- | --- |
 | Board numbers | Yes, `PairingNo` | No |
-| Games without a result | Yes, `Res=""` | Not tested |
+| Games without a result | Yes, `Res=""` | Yes, with an empty result |
 | Names such as Šarić, Ọlájídé, Иванов | Right | Right, but Müller becomes Mueller |
 | A bye | `PlayerBlackSNo="-1"` | Not tested |
 | Players who are not paired | Missing from the results | Not tested |
@@ -62,3 +62,11 @@ The tab **Practice** has 20 invented players, a preparation step and ten tasks f
 Played through in Swiss-Manager 15.0.0.17 (demo, English) on 2 January 2027, with the file the button makes: the set-up, the late player, both pairings of round 2, the results typed with the keys, the player who leaves and the corrected result. `tests/arbiter-tools/practice-round-2.xml` is the export after it. Number 1 must get White, or all pairings differ.
 
 **Not tested yet:** the upload to chess-results with the demo, the tasks on a Windows computer, and a workshop with real people. A new version of Swiss-Manager may pair differently, so play it through again after an update.
+
+## Rating file
+
+Under **Checks**. It reads the file from **Other > FIDE Data Export TRF26** and never changes it. The code is the same as on the website (`src/lib/rating-file.mjs` there, with its tests and six real exports): change both together. The required fields come from FIDE's [TRF26 description](https://handbook.fide.com/files/handbook/TRF26.pdf).
+
+What Swiss-Manager 15.0.0.17 does itself, tried in the demo on 2 January 2027: it exports without a warning when the chief arbiter, the days of the rounds, FIDE IDs or results are missing. `FIDE_Export_Logfile.TXT` only names IDs that aren't in its rating list, so this check leaves those out. A game without a result has an opponent and a colour, and an empty result.
+
+**Not tested:** a file from a real event, a team tournament, files of other programs, and what FIDE's own upload reports.

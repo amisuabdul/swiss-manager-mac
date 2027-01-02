@@ -846,6 +846,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lastPrintDate = modified(lastPrint)
     try? String(getpid()).write(to: pidFile, atomically: true, encoding: .utf8)
     makeStatusItem()
+    _ = Worked.network
     keepPlace.begin()
     if swissWindow == nil { start(waiting) } else { waiting.forEach { start([$0]) } }
     waiting = []
@@ -861,7 +862,11 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let files = urls.filter { $0.isFileURL && tournamentTypes.contains($0.pathExtension.lowercased()) }
     if timer == nil { waiting += files } else { files.forEach(openTournament) }
   }
-  func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { bringForward(); return false }
+  func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    // closed, but a window of this app is still there: a click on the app opens Swiss-Manager again
+    if timer != nil, shown, swissWindow == nil, wine?.isRunning != true { windows[question]?.close(); start() } else { bringForward() }
+    return false
+  }
   func openTournament(_ file: URL) { start([file]) }
 
   /// The Swiss-Manager window. CFProcessPath makes macOS treat it as this app, so
@@ -883,7 +888,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let first = wine?.isRunning != true
     do { try p.run() } catch { alert("Swiss-Manager could not start", "Run Swiss-Manager Setup and click Repair."); NSApp.terminate(nil); return }
     guard first else { extra.append(p); return }
-    wine = p; started = Date(); shown = false
+    wine = p; started = Date(); shown = false; asked = false; windows[question]?.close()
     showOpening()
     if files.count > 1 { files.dropFirst().forEach(openTournament) }
   }
@@ -946,9 +951,21 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if c == 0 { retried = false; start(); timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() } }
     else { if c == 1 { Report.start() }; NSApp.terminate(nil) }
   }
+  // One question when a tournament is closed, never while one is open. See Worked.swift.
+  let question = "Did it work?"
+  var asked = false
+  func askIfItWorked() {
+    asked = true
+    let s = Worked.State.load()
+    guard Worked.due(s, paired: Worked.paired(since: started), listed: Worked.listed(since: started), online: Worked.network.currentPath.status == .satisfied) else { return }
+    Worked.shown(s).save()
+    let close = { [weak self] in _ = self?.windows[self?.question ?? ""]?.close() }
+    show(question, width: WorkedView.size.width, height: WorkedView.size.height, WorkedView(worked: { close(); Worked.open() }, wrong: { Worked.answered(.load()).save(); close(); Report.start() }, later: close))
+  }
   /// Swiss-Manager was closed by the user.
   func closed() {
     if swapWanted { swapWanted = false; swapVersions(); return }
+    if !asked { askIfItWorked() }
     if windows.values.contains(where: \.isVisible) || big?.isVisible == true { return }   // for example the print window
     timer?.invalidate(); timer = nil
     tidyLog()
@@ -978,7 +995,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     add("Tournament check", #selector(check)); add("Arbiter tools", #selector(tools)); add("Big screen for the hall", #selector(bigScreen)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
     menu.addItem(.separator())
-    add("Settings", #selector(settings)); add("Look for updates", #selector(updates)); add("Report a problem", #selector(report)); add("About", #selector(about))
+    add("Settings", #selector(settings)); add("Look for updates", #selector(updates)); add("Report a problem", #selector(report)); add("It works on my Mac", #selector(itWorks)); add("About", #selector(about))
     if URL(string: Project.tip) != nil { add("Leave a tip", #selector(leaveTip)) }
   }
   var newestPrint: URL? {
@@ -1039,6 +1056,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     show("Settings", SettingsView(m: m))
   }
   @objc func report() { Report.start() }
+  @objc func itWorks() { Worked.open() }
   @objc func about() { showAbout() }
   @objc func leaveTip() { URL(string: Project.tip).map { _ = NSWorkspace.shared.open($0) } }
   @objc func updates() {
@@ -1086,7 +1104,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   static func snapshots(_ folder: URL, _ pdf: URL?) {
     for dark in [false, true] {
       func save<V: View>(_ name: String, _ v: V, _ w: CGFloat = 760, _ h: CGFloat = 520) { snapshot(v, width: w, height: h, dark: dark, to: folder.appendingPathComponent((dark ? "dark-" : "") + name + ".png")) }
-      save("opening-panel", OpeningView(), 440, 165)
+      save("opening-panel", OpeningView(), 440, 165); save("did-it-work", WorkedView(), WorkedView.size.width, WorkedView.size.height)
       if let pdf = pdf { let w = PrintView.size.width, h = PrintView.size.height, one = PrintModel(pdf, printer: "HP LaserJet")
         save("after-print", PrintView(m: one), w, h); one.copied = one.pages; one.large = true; one.page = 1; save("after-print-copied", PrintView(m: one), w, h); save("after-print-no-printer", PrintView(m: PrintModel(pdf)), w, h) }
       func c(_ min: Double, _ r: Int?) -> Copy { Copy(file: URL(fileURLWithPath: "/x\(min)"), date: Date(timeIntervalSinceNow: -min * 60), round: r) }
@@ -1245,6 +1263,23 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       want("after Stop nobody can connect", t.door == nil && ask("/").0 == 0)
       t.closeHall(); want("the page knows that the hall window is closed", t.hall == nil && t.waits("hallIsClosed()")); t.close()
     } else { want("the arbiter tools are there", false) }
+    // "Did it work?"
+    typealias Ask = Worked.State
+    func due(_ s: Ask, paired: Bool = true, listed: Bool = true, online: Bool = true, on v: Int = 27) -> Bool { Worked.due(s, paired: paired, listed: listed, online: online, macOS: v) }
+    want("asks after pairing, a list and quitting", due(Ask()) && !due(Ask(), paired: false) && !due(Ask(), listed: false))
+    want("stays quiet without a network, and asks next time", !due(Ask(), online: false) && due(Ask()))
+    var later = Ask(); var times = 0; while due(later, listed: times == 0), times < 9 { later = Worked.shown(later, macOS: 27); times += 1 }
+    want("asks three times at most", times == 3 && !due(later) && due(later, on: 28) && due(Worked.shown(later, macOS: 28), on: 28))
+    let done = Worked.answered(Worked.shown(Ask(), macOS: 27), macOS: 27); want("never asks again after an answer, until a new macOS", !due(done) && due(done, on: 28))
+    if let d = UserDefaults(suiteName: "smm-test-\(getpid())") { done.save(d); want("remembers the answer", Ask.load(d) == done); ["WorkedAnswered", "WorkedAsked", "WorkedMajor"].forEach(d.removeObject) }
+    let day = dir.appendingPathComponent("Day"); try? fm.createDirectory(at: day, withIntermediateDirectories: true); let old = day.appendingPathComponent("Old.TUNx_round_1.bak"); try? "x".write(to: old, atomically: true, encoding: .utf8)
+    Thread.sleep(forTimeInterval: 0.05); let opened = Date(); Thread.sleep(forTimeInterval: 0.05); try? "x".write(to: day.appendingPathComponent("Old002.bak"), atomically: true, encoding: .utf8)
+    let before = Worked.paired(since: opened, in: day), copy = day.appendingPathComponent("Old_round_2.bak"); try? "x".write(to: copy, atomically: true, encoding: .utf8)
+    try? fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -9000)], ofItemAtPath: copy.path)   // Windows keeps the date of the older save
+    want("sees that a round was paired, and not only opened and saved", !before && Worked.paired(since: opened, in: day))
+    want("names the Mac the way people do", Worked.friendly(product: "MacBook Air (13-inch, M2, 2022)", model: "Mac14,2", chip: "Apple M2") == "MacBook Air, M2" && Worked.friendly(product: nil, model: "MacBookPro16,1", chip: "Intel(R) Core(TM) i7") == "MacBook Pro, Intel" && Worked.friendly(product: nil, model: "Mac99,1", chip: "Apple M9 Pro") == "Mac, M9 Pro")
+    let link = Worked.page(mac: "MacBook Air, M2", macOS: OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 1)).absoluteString
+    want("the link holds the Mac and macOS, and nothing else", link == Project.site + "/report?kind=works&mac=MacBook%20Air,%20M2&macos=27.2"); Swift.print("      this Mac: \(Worked.mac)")
     want("counts down to the round", words(720).big == "12:00" && words(3725).big == "1:02:05" && words(59.4).big == "1:00" && words(59.4).last && !words(61).last && words(720).head == "Round 3 starts in"
       && words(0).big == "Started" && words(-90, 15).small.contains("Default time") && HallModel.words(round: 3, start: nil, late: 15, now: ten).big == "3")
     want("reads charger and space", CheckModel.power("-InternalBattery-0 63%; discharging; 3:10", free: 9_000_000_000).fact == "On battery, 63%. Plug in your charger."
