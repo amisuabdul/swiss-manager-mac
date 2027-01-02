@@ -1,0 +1,69 @@
+name: Release again
+# For a version that is already public but was not built by GitHub. Started by hand.
+# Without "run": builds the same version and keeps the files here. The public files stay.
+# With "run": puts the files of that earlier run in place of the public ones.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the run whose files become public
+        default: ''
+permissions:
+  contents: write
+  actions: read
+  id-token: write
+  attestations: write
+jobs:
+  # Three tries, because GitHub sometimes has no free Mac.
+  first:
+    if: inputs.run == ''
+    runs-on: xcode-27
+    steps: &steps
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Same code as the version tag
+        run: |
+          TAG="v$(sed -n 's/^setup //p' versions.txt)"
+          git diff --exit-code --stat "$TAG" HEAD -- . ':!README.md' ':!RELEASE-NOTES.md' ':!.github'
+      - run: ./pdf-printing/build.sh
+      - run: ./build-release.sh
+      - run: ./mac-app/build/Starter --self-test "$RUNNER_TEMP/self"
+      - run: ./sources/get-sources.sh
+      - run: shasum -a 256 *.dmg *.tar | tee SHA256SUMS.txt
+        working-directory: dist
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.dmg
+            dist/*.tar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/*.dmg
+            dist/*.tar
+            dist/SHA256SUMS.txt
+          retention-days: 30
+  second:
+    needs: first
+    if: always() && inputs.run == '' && needs.first.result != 'success'
+    runs-on: macos-26
+    steps: *steps
+  third:
+    needs: [first, second]
+    if: always() && inputs.run == '' && needs.first.result != 'success' && needs.second.result != 'success'
+    runs-on: xcode-27
+    steps: *steps
+  swap:
+    if: inputs.run != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: gh run download "$RUN" -n release -D files
+      - run: sha256sum -c SHA256SUMS.txt
+        working-directory: files
+      - run: gh attestation verify files/Swiss-Manager-Mac-Installer.dmg -R "$GITHUB_REPOSITORY"
+      - run: gh release upload "v$(sed -n 's/^setup //p' versions.txt)" files/* --clobber
