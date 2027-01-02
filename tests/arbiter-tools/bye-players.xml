@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Players>
+ <Tournament Key="0" Name="Bye Test"/>
+ <Player PlayerUniqueId="1" PlayerSno="1"  Lastname="Ames" Firstname="Ann" AcademicTitle="" Federation="NGR" Rating="1950" Birthday="19900101" Title="" FIDEId="0" NatId="" NatRating="0" Boardnumber="0" Gender="m" TeamSno="0" TeamUniqueId="0" Type="" Group="" Source="" ClubNo="0" Club="" FIDEFactor="0" />
+ <Player PlayerUniqueId="2" PlayerSno="2"  Lastname="Bell" Firstname="Bo" AcademicTitle="" Federation="NGR" Rating="1900" Birthday="19900101" Title="" FIDEId="0" NatId="" NatRating="0" Boardnumber="0" Gender="m" TeamSno="0" TeamUniqueId="0" Type="" Group="" Source="" ClubNo="0" Club="" FIDEFactor="0" />
+ <Player PlayerUniqueId="3" PlayerSno="3"  Lastname="Cruz" Firstname="Cy" AcademicTitle="" Federation="NGR" Rating="1850" Birthday="19900101" Title="" FIDEId="0" NatId="" NatRating="0" Boardnumber="0" Gender="m" TeamSno="0" TeamUniqueId="0" Type="" Group="" Source="" ClubNo="0" Club="" FIDEFactor="0" />
+ <Player PlayerUniqueId="4" PlayerSno="4"  Lastname="Dunn" Firstname="Di" AcademicTitle="" Federation="NGR" Rating="1800" Birthday="19900101" Title="" FIDEId="0" NatId="" NatRating="0" Boardnumber="0" Gender="m" TeamSno="0" TeamUniqueId="0" Type="" Group="" Source="" ClubNo="0" Club="" FIDEFactor="0" />
+ <Player PlayerUniqueId="5" PlayerSno="5"  Lastname="Earl" Firstname="Ed" AcademicTitle="" Federation="NGR" Rating="1750" Birthday="19900101" Title="" FIDEId="0" NatId="" NatRating="0" Boardnumber="0" Gender="m" TeamSno="0" TeamUniqueId="0" Type="" Group="" Source="" ClubNo="0" Club="" FIDEFactor="0" />
+</Players>

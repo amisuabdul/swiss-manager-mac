@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- connect-src is not listed, so the browser blocks every upload from this page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Arbiter tools</title>
+<style>
+:root { --bg:#fff; --ink:#16201b; --soft:#55625b; --line:#d9e0db; --edge:#8b9a91; --panel:#f1f5f2; --go:#1f5c42; --go-ink:#fff; --mark:#f3cf55; --warn:#7a3b00; --warn-bg:#fdf1dc; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1c2320; --ink:#eff4f0; --soft:#a9b6ae; --line:#3a4640; --edge:#7b8b82; --panel:#28322d; --go:#63c294; --go-ink:#0d1913; --warn:#f6d79a; --warn-bg:#3a2f1a; } }
+* { box-sizing:border-box } html { font:16px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif }
+body { margin:0; background:var(--bg); color:var(--ink) } [hidden] { display:none !important }
+main { max-width:1080px; margin:0 auto; padding:28px 24px 64px } h1 { font-size:30px; line-height:1.2; margin:0; text-wrap:balance } h2 { font-size:20px; margin:0 0 4px } p { margin:6px 0; max-width:68ch } .soft { color:var(--soft) }
+button, select, input, textarea { font:inherit; color:inherit } button, .file { min-height:44px; padding:8px 16px; border-radius:10px; border:1px solid var(--edge); background:transparent; font-weight:600; cursor:pointer; display:inline-flex; align-items:center }
+button.main, .file.main { background:var(--go); border-color:var(--go); color:var(--go-ink) } button:disabled { opacity:.45; cursor:default }
+input[type=text], input[type=url], input[type=datetime-local], input[type=number], select, textarea { min-height:44px; padding:8px 10px; border:1px solid var(--edge); border-radius:8px; background:var(--bg); max-width:100% }
+:focus-visible { outline:3px solid var(--mark); outline-offset:2px } .file input { position:absolute; opacity:0; width:1px; height:1px } .file:focus-within { outline:3px solid var(--mark); outline-offset:2px }
+nav { display:flex; gap:6px; flex-wrap:wrap; margin:22px 0 } nav button[aria-selected=true] { background:var(--go); border-color:var(--go); color:var(--go-ink) }
+section.card { border-top:1px solid var(--line); padding:20px 0 } .row { display:flex; gap:10px 12px; flex-wrap:wrap; align-items:center; margin-top:10px } label.f { display:grid; gap:4px; font-size:14px; font-weight:600 }
+.warn { background:var(--warn-bg); color:var(--warn); padding:10px 14px; border-radius:10px; margin-top:12px } .drop { background:var(--panel); border-radius:12px; padding:18px } .drop.over { outline:3px solid var(--mark) }
+.scroll { overflow-x:auto } table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums } td, th { text-align:left; padding:6px 10px 6px 0; border-bottom:1px solid var(--line) } th { font-size:14px; color:var(--soft) } td input { width:100% }
+.ticks { list-style:none; padding:0; margin:10px 0 } .ticks li { display:flex; gap:12px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--line) } .ticks input[type=checkbox] { width:24px; height:24px; margin:1px 0 0; accent-color:var(--go); flex:none } .ticks .auto { font-size:14px; color:var(--soft) } .ticks button { margin-left:auto; min-height:32px; padding:2px 10px; font-size:14px }
+#frame { aspect-ratio:16/9; width:min(100%,560px); position:relative; overflow:hidden; border-radius:10px; border:1px solid var(--line); margin-top:12px } .qr { background:#fff; padding:10px; border-radius:8px; width:170px }
+/* The hall: made for 1920 x 1080, every size follows the width of the screen */
+.hall { --u:1cqw; container-type:size; position:absolute; inset:0; background:#fff; color:#111; overflow:hidden; font-variant-numeric:tabular-nums } .hall > div { display:grid; grid-template-columns:25cqw minmax(0,1fr); grid-template-rows:minmax(0,1fr); height:100% }
+.hall aside { background:#1f5c42; color:#fff; padding:2cqw; display:flex; flex-direction:column; min-width:0 } .hall .head { font-size:2.1cqw; font-weight:600; line-height:1.2 } .hall .big { font-size:7.4cqw; font-weight:700; line-height:1.1; white-space:nowrap } .hall .big.long { font-size:4.6cqw } .hall .big.last { color:#f3cf55 }
+.hall .small { font-size:1.9cqw; line-height:1.35 } .hall .now { font-size:3.4cqw; font-weight:600; margin-top:auto } .hall .code { background:#fff; padding:.8cqw; width:13cqw; margin:1.6cqw 0 .6cqw; border-radius:.6cqw } .hall .code svg { display:block; width:100% }
+.hall .list { padding:1.6cqw 2.2cqw; min-width:0; display:flex; flex-direction:column } .hall h1 { font-size:2.5cqw; margin:0 0 .8cqw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .hall .cols { flex:1; display:grid; gap:0 2.6cqw; min-height:0 }
+.hall .line { display:grid; align-items:center; gap:1cqw; border-bottom:1px solid #ccc; min-width:0 } .hall .line span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.25 } .hall .line .no { font-weight:700; color:#1f5c42 } .hall .line .mid { text-align:center; font-weight:700 } .hall .col { display:grid; min-width:0 }
+.hall .foot { font-size:1.5cqw; color:#444; padding-top:.6cqw } .hall .wait { display:grid; place-items:center; flex:1; font-size:3.4cqw; text-align:center; font-weight:600 }
+body.inhall { overflow:hidden; cursor:none } .sign { display:none }
+@media print { @page { margin:14mm } body { background:#fff; color:#000 } main > * { display:none !important } body.print-sign .sign { display:block !important; text-align:center } body.print-sign .sign h1 { font-size:34pt; margin:10mm 0 4mm } body.print-sign .sign p { font-size:18pt; max-width:none; margin:4mm 0 } body.print-sign .sign svg { width:120mm } body.print-checks #checks { display:block !important } body.print-checks #checks button, body.print-checks #checks .noprint { display:none !important } body.print-checks .ticks li { break-inside:avoid } }
+</style>
+</head>
+<body>
+<main hidden id="desk">
+  <h1>Arbiter tools</h1>
+  <p class="soft">For your tournament in Swiss-Manager. Unofficial. Your files stay on this computer: this page can't send anything.</p>
+  <nav role="tablist" aria-label="Tools"><button role="tab" data-tab="hall">Hall screen</button><button role="tab" data-tab="clock">Round clock</button><button role="tab" data-tab="phone">Follow on your phone</button><button role="tab" data-tab="checks">Checks</button></nav>
+
+  <div id="hall" role="tabpanel">
+    <section class="card drop" id="drop">
+      <h2>Open your tournament</h2>
+      <p>In Swiss-Manager, click <b>File</b>, then <b>XML-Export</b>. Save <b>Export Players</b> and <b>Export Player Results</b>. Then choose both files here, or drag them here.</p>
+      <div class="row"><label class="file main">Choose the two files<input type="file" id="files" multiple accept=".xml,text/xml"></label><button id="again" hidden>Read them again</button><span id="opened" class="soft" role="status"></span></div>
+      <div id="trouble" class="warn" role="alert" hidden></div>
+    </section>
+    <section class="card" id="showing" hidden>
+      <div class="row">
+        <label class="f">Round<select id="round"></select></label>
+        <label class="f">List<select id="view"><option value="both">By board, then by name</option><option value="board">By board</option><option value="name">By name, A to Z</option></select></label>
+        <label class="f">Letters<select id="size"><option value="12">Very large</option><option value="16" selected>Large</option><option value="22">Medium</option></select></label>
+        <label class="f">Turn the page every<select id="secs"><option value="8">8 seconds</option><option value="12" selected>12 seconds</option><option value="20">20 seconds</option></select></label>
+      </div>
+      <div class="row"><button class="main" id="show">Show this round</button><button id="open">Open the hall screen</button><span id="state" class="soft" role="status"></span></div>
+      <p class="soft">Read the pairings through first. The hall sees nothing new until you click <b>Show this round</b>.</p>
+      <div id="frame" aria-label="What the hall will see"></div>
+      <p class="soft">Move the hall window to the projector and click in it to fill the screen. There, the arrow keys turn the page and the space bar stops it. Esc leaves the full screen.</p>
+    </section>
+  </div>
+
+  <div id="clock" role="tabpanel" hidden>
+    <section class="card"><h2>Start of each round</h2><p class="soft">Type the times once. The hall screen counts down to the start, then to the default time.</p>
+      <div class="scroll"><table><thead><tr><th>Round</th><th>Starts</th><th>Default time, minutes after the start</th></tr></thead><tbody id="times"></tbody></table></div>
+      <div class="row"><button id="more">Add a round</button><label><input type="checkbox" id="sound"> Ring when a round starts</label></div>
+      <p id="next" role="status"></p></section>
+  </div>
+
+  <div id="phone" role="tabpanel" hidden>
+    <section class="card"><h2>Follow on your phone</h2>
+      <label class="f">The link of your tournament on chess-results.com<input type="url" id="link" placeholder="https://chess-results.com/tnr…" autocomplete="off"></label>
+      <div id="linkNote" class="warn" role="status" hidden></div>
+      <div id="code" hidden><div class="row"><div class="qr" id="qr"></div><div><p><b id="signName"></b></p><p class="soft">Scan it with your own phone first and look at the name of the tournament. This page can't check that for you.</p></div></div>
+      <div class="row"><button class="main" id="sign">Print the sign</button><label><input type="checkbox" id="qrHall" checked> Show it on the hall screen too</label></div></div></section>
+    <section class="card"><h2>Message for the group</h2><label class="f">You can change the text before you copy it<textarea id="msg" rows="5" cols="50"></textarea></label><div class="row"><button id="copy">Copy the message</button><span id="copied" class="soft" role="status"></span></div></section>
+  </div>
+
+  <div id="checks" role="tabpanel" hidden>
+    <section class="card"><div class="row noprint"><label class="f">Checks<select id="which"><option value="pair">Before each pairing</option><option value="end">After the last round</option></select></label><button id="printChecks">Print</button><button id="clear">Start again</button></div>
+      <h2 id="checksTitle" style="margin-top:16px"></h2><ul class="ticks" id="ticks"></ul>
+      <form class="row noprint" id="add"><input type="text" id="own" aria-label="Your own line" placeholder="Add your own line" maxlength="140"><button>Add</button></form></section>
+  </div>
+  <div class="sign"><h1 id="sName"></h1><p>Pairings, results and standings on your phone</p><div id="sQr"></div><p id="sLink"></p></div>
+</main>
+<div class="hall" id="screen" hidden></div>
+
+<script id="logic">
+// Everything that can be tested without a window.
+const Tools = (() => {
+  const RESULTS = { '1:0':'1 : 0', '0:1':'0 : 1', '1/2':'½ : ½', '1:0F':'1 : 0 F', '0:1F':'0 : 1 F', '0:0F':'0 : 0 F' };
+  const nameOf = e => [e.getAttribute('Lastname'), e.getAttribute('Firstname')].map(s => (s || '').trim()).filter(Boolean).join(', ');
+  /// Reads one file. Dates of birth, IDs and ratings are not kept.
+  function read(text) {
+    const doc = new DOMParser().parseFromString(text.replace(/^\uFEFF/, ''), 'text/xml'), root = doc.documentElement;
+    if (doc.querySelector('parsererror')) throw new Error('This file is damaged. Export it again in Swiss-Manager.');
+    const name = doc.querySelector('Tournament')?.getAttribute('Name')?.trim() || '', num = (e, a) => { const v = e.getAttribute(a); return v === null || v.trim() === '' ? NaN : Number(v); };
+    if (root.tagName === 'Players') return { kind:'players', name, players:[...root.querySelectorAll('Player')].map(e => ({ id:num(e, 'PlayerUniqueId'), no:num(e, 'PlayerSno'), name:nameOf(e), title:(e.getAttribute('Title') || '').trim() })) };
+    if (root.tagName === 'Results') return { kind:'results', name, games:[...root.querySelectorAll('Result')].map(e => ({ round:num(e, 'Round'), board:num(e, 'PairingNo'), white:num(e, 'PlayerWhiteUniqueId'), whiteNo:num(e, 'PlayerWhiteSNo'), black:num(e, 'PlayerBlackUniqueId'), blackNo:num(e, 'PlayerBlackSNo'), res:(e.getAttribute('Res') || '').trim() })) };
+    throw new Error('This is not one of the two files. Choose Export Players and Export Player Results.');
+  }
+  /// Puts the two files together, or says in plain words why they don't fit.
+  function join(players, results) {
+    if (!players) throw new Error('The players are missing. Save Export Players in Swiss-Manager and choose both files together.');
+    if (!results) throw new Error('The pairings are missing. Save Export Player Results in Swiss-Manager and choose both files together.');
+    if (players.name !== results.name) throw new Error(`These files are from two tournaments: "${players.name}" and "${results.name}".`);
+    if (!results.games.length) throw new Error('No round is paired yet.');
+    const byId = new Map(players.players.map(p => [p.id, p])), rounds = new Map();
+    for (const g of results.games) {
+      const w = byId.get(g.white), bye = g.blackNo < 0, b = bye ? null : byId.get(g.black);
+      if (!Number.isInteger(g.round) || !Number.isInteger(g.board)) throw new Error('This file has no board numbers. Export the results again.');
+      if (!w || (!bye && !b) || w.no !== g.whiteNo || (b && b.no !== g.blackNo)) throw new Error('The players have changed since the pairings were saved. Export both files again.');
+      if (!rounds.has(g.round)) rounds.set(g.round, []);
+      rounds.get(g.round).push({ board:g.board, white:w, black:b, bye, res:g.res, open:!bye && g.res === '' });
+    }
+    for (const [r, list] of rounds) { list.sort((a, b) => a.board - b.board); const seen = new Set(); for (const g of list) for (const p of [g.white, g.black]) if (p) { if (seen.has(p.id)) throw new Error(`${p.name} is paired twice in round ${r}. Look at the pairing in Swiss-Manager.`); seen.add(p.id); } }
+    return { name:players.name, players:players.players, rounds:[...rounds.keys()].sort((a, b) => a - b), games:r => rounds.get(r) || [] };
+  }
+  const show = p => (p.title ? p.title + ' ' : '') + p.name;
+  const result = r => r === '' ? '' : RESULTS[r] || r;
+  /// Rows for the hall: by board, or one row for each player from A to Z.
+  const byBoard = games => games.map(g => ({ no:g.bye ? '' : String(g.board), a:show(g.white), mid:g.bye ? '' : result(g.res) || '–', b:g.bye ? 'no opponent this round' : show(g.black) }));
+  function byName(games, players) {
+    const rows = [], paired = new Set();
+    for (const g of games) { paired.add(g.white.id); if (g.black) paired.add(g.black.id);
+      rows.push({ a:g.white.name, no:g.bye ? '–' : String(g.board), b:g.bye ? 'no opponent' : 'White', p:g.white }); if (g.black) rows.push({ a:g.black.name, no:String(g.board), b:'Black', p:g.black }); }
+    for (const p of players) if (!paired.has(p.id)) rows.push({ a:p.name, no:'–', b:'not paired', p });
+    return rows.sort((x, y) => x.a.localeCompare(y.a, undefined, { sensitivity:'base' }) || x.p.no - y.p.no).map(({ p, ...r }) => r);
+  }
+  /// The pages the hall turns through. Nobody may be left out.
+  function pages(snap) {
+    const out = [], cut = (kind, rows, per, cols) => { for (let i = 0; i < rows.length; i += per * cols) out.push({ kind, cols, per, rows:rows.slice(i, i + per * cols), from:rows[i], to:rows[Math.min(rows.length, i + per * cols) - 1] }); };
+    if (snap.view !== 'name') cut('board', snap.board, snap.size, 1);
+    if (snap.view !== 'board') cut('name', snap.names, snap.size, 2);
+    return out;
+  }
+  const pad = n => String(n).padStart(2, '0'), hm = d => new Date(d).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+  const left = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`; };
+  /// From the clock of the computer each time, so it is right again after sleep. late: minutes, null when the event has no default time.
+  function clock(round, start, late, now) {
+    if (!start) return { head:'Round', big:String(round), small:[], last:false };
+    const end = late === null ? null : start + late * 60000, at = `Start ${hm(start)}`, lim = end === null ? [] : [`Default time ${hm(end)}`];
+    if (now < start) return start - now > 86400000 ? { head:`Round ${round} starts`, big:hm(start), small:[new Date(start).toLocaleDateString([], { weekday:'long', day:'numeric', month:'long' }), ...lim], last:false }
+      : { head:`Round ${round} starts in`, big:left(start - now), small:[at, ...lim], last:start - now <= 60000 };
+    if (end !== null && now < end) return { head:`Round ${round}, default time in`, big:left(end - now), small:[at, ...lim], last:end - now <= 60000 };
+    return { head:`Round ${round}`, big:'Started', small:end === null ? [at] : [at, `The default time ${hm(end)} has passed`], last:false };
+  }
+  function link(text) {
+    let u; try { u = new URL(text.trim()); } catch { return { error:'This is not a link. Copy it from the address bar of your browser.' }; }
+    if (!/^(.+\.)?chess-results\.com$/i.test(u.hostname) || !/^https?:$/.test(u.protocol) || u.username) return { error:'This link does not go to chess-results.com.' };
+    const n = u.pathname.match(/tnr(\d+)\.aspx/i); if (!n) return { error:'This is not the page of one tournament. Open your tournament on chess-results.com and copy the link there.' };
+    return { url:`https://${u.hostname.toLowerCase()}/tnr${n[1]}.aspx`, number:n[1] };   // short links make a code that is easier to scan
+  }
+  /// QR code, bytes, error correction M, versions 1 to 10. Made here, so the link goes to no other website.
+  function qr(text) {
+    const data = [...new TextEncoder().encode(text)], EC = [0,10,16,26,18,24,16,18,22,22,26], BL = [0,[16],[28],[44],[32,32],[43,43],[27,27,27,27],[31,31,31,31],[38,38,39,39],[36,36,36,37,37],[43,43,43,43,44]], AL = [0,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+    let v = 1; for (;; v++) { if (v > 10) throw new Error('This link is too long for a code.'); if (data.length + (v > 9 ? 3 : 2) <= BL[v].reduce((a, b) => a + b)) break; }
+    const bits = [], put = (x, n) => { for (let i = n - 1; i >= 0; i--) bits.push(x >> i & 1); }, room = BL[v].reduce((a, b) => a + b) * 8;
+    put(4, 4); put(data.length, v > 9 ? 16 : 8); data.forEach(b => put(b, 8)); put(0, Math.min(4, room - bits.length)); while (bits.length % 8) bits.push(0);
+    for (let i = 0; bits.length < room; i++) put(i % 2 ? 17 : 236, 8);
+    const words = []; for (let i = 0; i < bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    const E = [], G = []; for (let i = 0, x = 1; i < 255; i++) { E[i] = x; G[x] = i; x <<= 1; if (x > 255) x ^= 285; } const mul = (a, b) => a && b ? E[(G[a] + G[b]) % 255] : 0;
+    let gen = [1]; for (let i = 0; i < EC[v]; i++) { const n = Array(gen.length + 1).fill(0); gen.forEach((g, j) => { n[j] ^= g; n[j + 1] ^= mul(g, E[i]); }); gen = n; }
+    let at = 0; const blocks = BL[v].map(n => { const d = words.slice(at, at += n), r = [...d, ...Array(EC[v]).fill(0)]; for (let i = 0; i < n; i++) { const c = r[i]; if (c) gen.forEach((g, j) => r[i + j] ^= mul(g, c)); } return { d, e:r.slice(n) }; });
+    const all = []; for (let i = 0; i < 60; i++) blocks.forEach(b => i < b.d.length && all.push(b.d[i])); for (let i = 0; i < EC[v]; i++) blocks.forEach(b => all.push(b.e[i]));
+    const N = 17 + 4 * v, M = Array.from({ length:N }, () => Array(N).fill(null)), F = Array.from({ length:N }, () => Array(N).fill(false)), set = (r, c, x) => { if (r >= 0 && c >= 0 && r < N && c < N) { M[r][c] = x ? 1 : 0; F[r][c] = true; } };
+    for (const [r, c] of [[0, 0], [0, N - 7], [N - 7, 0]]) for (let i = -1; i < 8; i++) for (let j = -1; j < 8; j++) { const k = Math.max(Math.abs(i - 3), Math.abs(j - 3)); set(r + i, c + j, k !== 2 && k < 4); }
+    for (const r of AL[v]) for (const c of AL[v]) if (!F[r][c]) for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) set(r + i, c + j, Math.max(Math.abs(i), Math.abs(j)) !== 1);
+    for (let i = 8; i < N - 8; i++) { if (!F[6][i]) set(6, i, i % 2 === 0); if (!F[i][6]) set(i, 6, i % 2 === 0); }
+    const rest = (x, p, n) => { let d = x << n; for (let i = 20; i >= n; i--) if (d >> i & 1) d ^= p << (i - n); return x << n | d; };
+    const format = m => { const f = rest(m, 1335, 10) ^ 21522; for (let i = 0; i < 15; i++) { const b = f >> i & 1; set(i < 6 ? i : i < 8 ? i + 1 : N - 15 + i, 8, b); set(8, i < 8 ? N - 1 - i : i < 9 ? 7 : 14 - i, b); } set(N - 8, 8, 1); };   // M is 00
+    format(0); if (v > 6) { const f = rest(v, 7973, 12); for (let i = 0; i < 18; i++) { const a = Math.floor(i / 3), b = N - 11 + i % 3; set(a, b, f >> i & 1); set(b, a, f >> i & 1); } }
+    let i = 0; for (let c = N - 1, up = true; c > 0; c -= 2, up = !up) { if (c === 6) c--; for (let k = 0; k < N; k++) for (const x of [c, c - 1]) { const r = up ? N - 1 - k : k; if (!F[r][x]) { M[r][x] = i < all.length * 8 ? all[i >> 3] >> (7 - i % 8) & 1 : 0; i++; } } }
+    const MASK = [(r, c) => (r + c) % 2, r => r % 2, (r, c) => c % 3, (r, c) => (r + c) % 3, (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2, (r, c) => r * c % 2 + r * c % 3, (r, c) => (r * c % 2 + r * c % 3) % 2, (r, c) => ((r + c) % 2 + r * c % 3) % 2];
+    const score = m => { let s = 0, dark = 0; for (const get of [(a, b) => m[a][b], (a, b) => m[b][a]]) for (let a = 0; a < N; a++) { let run = 0, last = -1, str = ''; for (let b = 0; b < N; b++) { const x = get(a, b); str += x; if (x === last) { run++; if (run === 5) s += 3; else if (run > 5) s++; } else { run = 1; last = x; } } for (const p of ['10111010000', '00001011101']) for (let k = str.indexOf(p); k >= 0; k = str.indexOf(p, k + 1)) s += 40; }
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { dark += m[r][c]; if (r && c && m[r][c] === m[r - 1][c] && m[r][c] === m[r][c - 1] && m[r][c] === m[r - 1][c - 1]) s += 3; } return s + Math.floor(Math.abs(dark * 20 - N * N * 10) / (N * N)) * 10; };
+    let best = null; for (let m = 0; m < 8; m++) { format(m); const t = M.map((row, r) => row.map((x, c) => F[r][c] ? x : x ^ (MASK[m](r, c) ? 0 : 1))), s = score(t); if (!best || s < best.s) best = { s, t }; }
+    return best.t;
+  }
+  function svg(text, label) { const m = qr(text), n = m.length + 8; let d = ''; m.forEach((row, r) => row.forEach((x, c) => { if (x) d += `M${c + 4} ${r + 4}h1v1h-1z`; })); return `<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="${label}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path d="${d}"/></svg>`; }
+  return { read, join, byBoard, byName, pages, clock, link, qr, svg, hm, result };
+})();
+</script>
+
+<script>
+const $ = id => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+
+// ---- The hall: draws one snapshot. Used in its own window and in the small preview. ----
+class Hall {
+  constructor(box) { this.box = box; this.at = 0; this.turned = Date.now(); this.paused = false; this.snap = null; this.draw(); setInterval(() => this.tick(), 250); }
+  set(snap) { const same = this.snap && snap && this.snap.stamp === snap.stamp; this.snap = snap; this.pages = snap?.board ? Tools.pages(snap) : []; if (!same) { this.at = 0; this.turned = Date.now(); } this.at = Math.min(this.at, Math.max(0, this.pages.length - 1)); this.draw(); }
+  turn(by) { if (this.pages.length) { this.at = (this.at + by + this.pages.length) % this.pages.length; this.turned = Date.now(); this.draw(); } }
+  tick() { if (!this.snap) return; if (!this.paused && this.pages.length > 1 && Date.now() - this.turned > this.snap.secs * 1000) this.turn(1); else this.side(); }
+  side() {
+    const s = this.snap, t = s.times?.[s.round] || {}, c = Tools.clock(s.round, t.start, t.start ? t.late : null, Date.now());
+    this.head.textContent = c.head; this.big.textContent = c.big; this.big.className = 'big' + (c.big.length > 5 ? ' long' : '') + (c.last ? ' last' : ''); this.small.replaceChildren(...c.small.map(x => el('div', x))); this.now.textContent = Tools.hm(Date.now());
+  }
+  draw() {
+    const s = this.snap, wrap = el('div'), aside = el('aside'), list = el('div', undefined, 'list');
+    if (!s) { const w = el('div', 'The pairings will appear here', 'wait'); list.append(w); wrap.append(aside, list); this.box.replaceChildren(wrap); return; }
+    aside.append(this.head = el('div', '', 'head'), this.big = el('div', '', 'big'), this.small = el('div', '', 'small'));
+    if (s.link) { const q = el('div', undefined, 'code'); q.innerHTML = Tools.svg(s.link, 'Code for your phone'); aside.append(q, el('div', 'Follow on your phone', 'small')); }
+    aside.append(this.now = el('div', '', 'now')); list.append(el('h1', s.name));
+    const p = this.pages[this.at];
+    if (!p) list.append(el('div', `Round ${s.round}`, 'wait'));
+    else {
+      const cols = el('div', undefined, 'cols'), font = (p.per < 14 ? 2.7 : p.per < 20 ? 2.1 : 1.55) * (p.kind === 'name' ? 0.85 : 1); cols.style.gridTemplateColumns = `repeat(${p.cols}, minmax(0, 1fr))`; cols.style.fontSize = font + 'cqw';
+      for (let c = 0; c < p.cols; c++) { const col = el('div', undefined, 'col'); col.style.gridTemplateRows = `repeat(${p.per}, minmax(0, 1fr))`;
+        for (const r of p.rows.slice(c * p.per, (c + 1) * p.per)) { const l = el('div', undefined, 'line'); l.style.gridTemplateColumns = p.kind === 'board' ? '2.2em minmax(0,1fr) 4.6em minmax(0,1fr)' : 'minmax(0,1fr) 2.2em 5.6em'; l.append(...(p.kind === 'board' ? [el('span', r.no, 'no'), el('span', r.a), el('span', r.mid, 'mid'), el('span', r.b)] : [el('span', r.a), el('span', r.no, 'no'), el('span', r.b)])); col.append(l); }
+        cols.append(col); }
+      list.append(cols, el('div', (p.kind === 'board' ? `Round ${s.round}, by board` : `Round ${s.round}, by name: ${p.from.a} to ${p.to.a}`) + `. Page ${this.at + 1} of ${this.pages.length}` + (this.paused ? ', stopped' : ''), 'foot'));
+    }
+    wrap.append(aside, list); this.box.replaceChildren(wrap); this.side();
+    // A long name gets smaller letters. Only a very long one is cut.
+    for (const x of list.querySelectorAll('.line span')) if (x.scrollWidth > x.clientWidth) x.style.fontSize = Math.max(0.55, x.clientWidth / x.scrollWidth * 0.97) + 'em';
+  }
+}
+
+if (location.hash === '#hall') {
+  document.title = 'Hall screen'; document.body.classList.add('inhall'); $('screen').hidden = false; document.body.style.position = 'fixed'; document.body.style.inset = '0';
+  const hall = window.hall = new Hall($('screen')); let lock = null;
+  const awake = async () => { try { if (document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch {} };
+  awake(); addEventListener('visibilitychange', awake);
+  // Only the arbiter's window that opened this one may change it. If that window closes, the last list stays.
+  addEventListener('message', e => { if (opener && e.source === opener && e.data?.arbiterTools === 1) hall.set(e.data.snap); });
+  addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'PageDown') hall.turn(1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') hall.turn(-1); else if (e.key === ' ') { e.preventDefault(); hall.paused = !hall.paused; hall.turned = Date.now(); hall.snap && hall.draw(); } });
+  addEventListener('click', () => document.fullscreenElement || document.documentElement.requestFullscreen?.().catch(() => {}));
+  opener?.postMessage({ arbiterTools:1, ready:true }, '*');
+} else desk();
+
+function desk() {
+  $('desk').hidden = false;
+  // Only settings are kept: times, link and ticks. No player is ever stored.
+  const KEY = 'arbiter-tools', keep = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(); keep.events ||= {};
+  let event = null, shown = null, win = null, chosen = [], ui = 'hall'; const store = () => keep.events[event?.name || ''] ||= { times:{}, link:'', ticks:{}, own:{ pair:[], end:[] } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch {} }, preview = window.preview = new Hall($('frame').appendChild(Object.assign(el('div', undefined, 'hall'))));
+  const send = () => { if (win && !win.closed) win.postMessage({ arbiterTools:1, snap:shown }, '*'); };
+  const round = () => Number($('round').value) || event?.rounds.at(-1) || 1;
+  const snapshot = () => event && { stamp:Date.now() + Math.random(), name:event.name, round:round(), board:Tools.byBoard(event.games(round())), names:Tools.byName(event.games(round()), event.players), view:$('view').value, size:Number($('size').value), secs:Number($('secs').value), times:store().times, link:$('qrHall').checked ? store().link : '' };
+  const look = () => { if (event) { preview.set(snapshot()); const missing = event.games(round()).filter(g => g.open).length, n = event.games(round()).filter(g => !g.bye).length; $('state').textContent = (shown ? `The hall sees round ${shown.round}.` : 'The hall sees no list yet.') + ` Round ${round()}: ${n} boards, ${missing ? missing + ' without a result.' : 'all results in.'}`; } };
+  // Times and the code may change while a round is shown. The list itself only changes with the button.
+  const side = () => { if (shown) { shown = { ...shown, times:store().times, link:$('qrHall').checked ? store().link : '' }; send(); } look(); };
+
+  const problem = t => { $('trouble').hidden = !t; $('trouble').textContent = t || ''; };
+  async function take(files) {
+    try {
+      let players, results; for (const f of files) { const r = Tools.read(await f.text()); if (r.kind === 'players') { if (players) throw new Error('You chose the players twice. Choose one file of each kind.'); players = r; } else { if (results) throw new Error('You chose the results twice. Choose one file of each kind.'); results = r; } }
+      const next = Tools.join(players, results), before = event ? round() : 0, was = event; event = next; problem('');
+      const list = event.rounds; $('round').replaceChildren(...list.map(r => new Option('Round ' + r, r))); $('round').value = was && was.name === event.name && was.rounds.at(-1) === list.at(-1) && list.includes(before) ? before : list.at(-1);
+      $('showing').hidden = false; $('opened').textContent = `${event.name}: ${event.players.length} players, ${list.length} ${list.length === 1 ? 'round' : 'rounds'}. Read at ${Tools.hm(Date.now())}.`; fill(); look();
+    } catch (e) { problem((e.name === 'NotReadableError' || e.name === 'NotFoundError' ? 'The file has changed or moved. Choose both files again.' : e.message) + (event ? ' The list you had is still here.' : '')); }
+  }
+  // Chrome and Edge may read the same two files again after a new export. Other browsers ask for them again.
+  if (window.showOpenFilePicker) { $('files').addEventListener('click', async e => { e.preventDefault(); try { chosen = await showOpenFilePicker({ multiple:true, types:[{ description:'XML from Swiss-Manager', accept:{ 'text/xml':['.xml'] } }] }); } catch { return; } $('again').hidden = false; take(await Promise.all(chosen.map(h => h.getFile()))); }); $('again').onclick = async () => { try { take(await Promise.all(chosen.map(h => h.getFile()))); } catch { problem('The files are not there any more. Choose both files again.'); } }; }
+  $('files').addEventListener('change', e => { if (e.target.files.length) take([...e.target.files]); e.target.value = ''; });
+  for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, e => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); if (t === 'drop' && e.dataTransfer.files.length) { $('again').hidden = true; take([...e.dataTransfer.files]); } });
+
+  for (const id of ['round', 'view', 'size', 'secs']) $(id).onchange = () => { look(); if (id === 'round') { message(); ticks(); } };
+  $('show').onclick = () => { shown = snapshot(); send(); look(); if (!win || win.closed) $('state').textContent += ' Now open the hall screen.'; };
+  $('open').onclick = () => { win = window.open(location.href.split('#')[0] + '#hall', 'arbiter-hall', 'popup,width=1280,height=720'); if (!win) problem('The browser blocked the hall window. Allow pop-ups for this page and try again.'); };
+  addEventListener('message', e => { if (e.data?.arbiterTools === 1 && e.data.ready && (!win || e.source === win)) { win = e.source; send(); } });
+
+  // ---- Clock ----
+  const local = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+  function times() {
+    const t = store().times, n = Math.max(1, event?.rounds.at(-1) || 1, ...Object.keys(t).map(Number)); $('times').replaceChildren();
+    for (let r = 1; r <= n; r++) { const row = el('tr'), a = el('input'), b = el('input'), put = (...x) => { const d = el('td'); d.append(...x); return d; }; a.type = 'datetime-local'; b.type = 'number'; b.min = 0; b.max = 600; b.placeholder = 'not shown'; a.setAttribute('aria-label', `Start of round ${r}`); b.setAttribute('aria-label', `Default time of round ${r} in minutes`);
+      if (t[r]?.start) a.value = local(t[r].start); if (t[r] && t[r].late !== null) b.value = t[r].late;
+      a.onchange = b.onchange = () => { t[r] = { start:a.value ? new Date(a.value).getTime() : null, late:b.value === '' ? null : Math.max(0, Number(b.value)) }; save(); side(); message(); }; row.append(put(String(r)), put(a), put(b)); $('times').append(row); }
+  }
+  $('more').onclick = () => { const t = store().times, n = Math.max(event?.rounds.at(-1) || 1, 0, ...Object.keys(t).map(Number)), last = t[n]; t[n + 1] = { start:null, late:last ? last.late : null }; save(); times(); };
+  let rang = Date.now(), audio = null; $('sound').onchange = () => { if ($('sound').checked) { audio ||= new AudioContext(); audio.resume(); bell(); } };
+  function bell() { for (const [i, f] of [880, 660].entries()) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.5; o.frequency.value = f; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 1.2); } }
+  setInterval(() => { const now = Date.now(), t = store().times, c = Object.entries(t).filter(([, x]) => x.start); for (const [, x] of c) if (x.start > rang && x.start <= now && now - x.start < 30000 && $('sound').checked && audio) bell(); rang = now;
+    const n = c.filter(([, x]) => x.start + (x.late || 0) * 60000 > now).sort((a, b) => a[1].start - b[1].start)[0]; if (n) { const k = Tools.clock(n[0], n[1].start, n[1].late, now); $('next').textContent = `${k.head} ${k.big}. ${k.small.join('. ')}.`; } else $('next').textContent = ''; }, 500);
+
+  // ---- Phone ----
+  function code() {
+    const text = $('link').value, r = text.trim() ? Tools.link(text) : null; store().link = r?.url || ''; save(); $('code').hidden = !r?.url; $('linkNote').hidden = !r || (!r.error && navigator.onLine);
+    $('linkNote').textContent = r?.error || 'There is no internet now, so the link could not be tried. Scan the code when you are online.';
+    if (r?.url) { $('qr').innerHTML = $('sQr').innerHTML = Tools.svg(r.url, 'Code for ' + r.url); $('signName').textContent = (event ? event.name : 'Tournament') + ', number ' + r.number + ' on chess-results.com'; $('sName').textContent = event ? event.name : 'Follow the tournament'; $('sLink').textContent = r.url.replace('https://', ''); } side(); message();
+  }
+  $('link').oninput = code; $('qrHall').onchange = side; const print_ = c => { document.body.classList.add(c); print(); document.body.classList.remove(c); }; $('sign').onclick = () => print_('print-sign'); $('printChecks').onclick = () => print_('print-checks');
+  let typed = false; function message() { if (typed) return; const r = round(), t = store().times[r]; $('msg').value = [event && event.name, `Round ${r}` + (t?.start ? ` starts at ${Tools.hm(t.start)}.` : '.'), store().link && `Pairings and results: ${store().link}`].filter(Boolean).join('\n'); }
+  $('msg').oninput = () => { typed = $('msg').value.trim() !== ''; }; $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('msg').value); } catch { $('msg').select(); document.execCommand('copy'); } $('copied').textContent = 'Copied. Now paste it into the group.'; };
+
+  // ---- Checks ----
+  const LINES = { pair:[['results', 'All results are in'], ['slips', 'The results match the signed slips'], ['late', 'Late players are entered'], ['gone', 'Players who left or asked for a bye are excluded'], ['copy', 'The tournament is saved, and there is a copy outside this computer']],
+    end:[['results', 'All results are in and match the signed slips'], ['standings', 'The final standings are read through and the tie-breaks are the ones in the regulations'], ['upload', 'The final standings are on chess-results.com'], ['rating', 'The rating file is made in Swiss-Manager and read through'], ['reports', 'The tournament report and the norm reports are made'], ['prizes', 'The prize list is checked against the standings'], ['copies', 'Copies are with the organiser and outside this computer']] };
+  function ticks() {
+    const k = $('which').value, s = store(), key = k === 'pair' ? 'pair-' + round() : 'end', done = s.ticks[key] ||= {}; $('checksTitle').textContent = (event ? event.name + ': ' : '') + (k === 'pair' ? `before you pair round ${round() + 1}` : 'after the last round');
+    const line = (id, text, own) => { const li = el('li'), lab = el('label'), box = el('input'), span = el('span', text); box.type = 'checkbox'; box.checked = !!done[id]; lab.style.cssText = 'display:flex;gap:12px;flex:1'; const body = el('div'); body.append(span);
+      if (id === 'results' && event) { const open = event.games(round()).filter(g => g.open).map(g => g.board); body.append(el('div', open.length ? `Round ${round()} has no result on board ${open.slice(0, 12).join(', ')}${open.length > 12 ? ' and more' : ''}.` : `Round ${round()}: every board has a result in the files you opened at ${$('opened').textContent.match(/Read at (.*)\.$/)?.[1]}.`, 'auto')); if (open.length) { box.checked = false; box.disabled = true; } else if (k === 'pair') box.checked = true; }
+      box.onchange = () => { done[id] = box.checked; save(); }; lab.append(box, body); li.append(lab); if (own) { const x = el('button', 'Remove'); x.onclick = () => { s.own[k].splice(own - 1, 1); delete done[id]; save(); ticks(); }; li.append(x); } return li; };
+    $('ticks').replaceChildren(...LINES[k].map(([id, t]) => line(id, t)), ...s.own[k].map((t, i) => line('own:' + t, t, i + 1)));
+  }
+  $('which').onchange = ticks; $('add').onsubmit = e => { e.preventDefault(); const t = $('own').value.trim(), l = store().own[$('which').value]; if (t && !l.includes(t)) { l.push(t); save(); ticks(); } $('own').value = ''; }; $('clear').onclick = () => { delete store().ticks[$('which').value === 'pair' ? 'pair-' + round() : 'end']; save(); ticks(); };
+
+  function fill() { $('link').value = store().link; typed = false; times(); code(); ticks(); }
+  const tab = n => { ui = n; for (const b of document.querySelectorAll('nav button')) { b.setAttribute('aria-selected', b.dataset.tab === n); $(b.dataset.tab).hidden = b.dataset.tab !== n; } if (n === 'checks') ticks(); };
+  document.querySelector('nav').onclick = e => e.target.dataset.tab && tab(e.target.dataset.tab); fill(); tab('hall');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
