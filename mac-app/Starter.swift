@@ -326,7 +326,8 @@ struct CopiesView: View {
 
 // MARK: - Tournament check
 
-struct CheckRow { var name: String, fact: String, good: Bool?, button: String? = nil, help: String? = nil }   // good nil: still checking
+/// good nil: still checking. link: an address to open instead of Settings.
+struct CheckRow { var name: String, fact: String, good: Bool?, button: String? = nil, help: String? = nil, link: String? = nil }
 final class CheckModel: ObservableObject {
   @Published var rows: [CheckRow] = []
   var settings: () -> Void = {}
@@ -341,33 +342,65 @@ final class CheckModel: ObservableObject {
     if date >= month { return CheckRow(name: "FIDE rating list", fact: "Updated in \(f.string(from: date))", good: true) }
     return CheckRow(name: "FIDE rating list", fact: "You updated it in \(f.string(from: date)). The \(f.string(from: now)) list is out.", good: false, button: "How to update it", help: help)
   }
+  /// The tournament that was saved last.
+  static func tournament(_ list: [Tournament]) -> CheckRow {
+    guard let t = list.first else { return CheckRow(name: "Your tournament", fact: "None yet. You can prepare it in Swiss-Manager now.", good: true) }
+    return CheckRow(name: "Your tournament", fact: "\(t.name), saved \(when(modified(t.file)))", good: true)
+  }
+  /// From "lpstat -p" in English. A Mac without a printer is fine: lists still become a PDF.
+  static func printing(pdf: Bool, lpstat: String) -> CheckRow {
+    guard pdf else { return CheckRow(name: "Printing", fact: "The test page failed. Run Swiss-Manager Setup, then Repair.", good: false) }
+    let lines = lpstat.split(separator: "\n").filter { $0.hasPrefix("printer ") }
+    func name(_ l: Substring) -> String { (l.split(separator: " ").dropFirst().first ?? "").replacingOccurrences(of: "_", with: " ") }
+    if let on = lines.first(where: { !$0.contains(" disabled ") }) { return CheckRow(name: "Printing", fact: "PDF works. Printer: \(name(on))\(lines.count > 1 ? " and \(lines.count - 1) more" : "")", good: true) }
+    if let off = lines.first { return CheckRow(name: "Printing", fact: "PDF works, but \(name(off)) is paused", good: false, button: "Open printers", link: printers) }
+    return CheckRow(name: "Printing", fact: "PDF works. No printer is set up on this Mac.", good: true, button: "Add a printer", link: printers)
+  }
+  static let printers = "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension"
+  /// From "pmset -g batt".
+  static func power(_ batt: String, free: Int64) -> CheckRow {
+    let percent = batt.range(of: "\\d+%", options: .regularExpression).map { String(batt[$0]) }
+    let space = "\(free / 1_000_000_000) GB free"
+    if free < 3_000_000_000 { return CheckRow(name: "Charger and space", fact: "Less than 3 GB left on this Mac", good: false) }
+    if batt.contains("discharging") { return CheckRow(name: "Charger and space", fact: "On battery\(percent.map { ", \($0)" } ?? ""). Plug in your charger.", good: false) }
+    return CheckRow(name: "Charger and space", fact: "Plugged in\(percent.map { ", \($0)" } ?? ""), \(space)", good: true)
+  }
+  static func copy() -> CheckRow {
+    let name = "Copy outside this Mac"
+    guard let folder = SecondCopy.folder else { return CheckRow(name: name, fact: "Tournaments are only on this Mac", good: false, button: "Choose a place") }
+    guard let d = SecondCopy.newest, FileManager.default.fileExists(atPath: folder.path) else { return CheckRow(name: name, fact: "No copy found \(SecondCopy.place). Is it connected?", good: false, button: "Choose a place") }
+    return CheckRow(name: name, fact: "\(SecondCopy.place.prefix(1).uppercased())\(SecondCopy.place.dropFirst()), from \(when(d))", good: true)
+  }
   func check() {
-    rows = ["FIDE rating list", "Swiss-Manager", "Printing", "chess-results.com", "Copy outside this Mac"].map { CheckRow(name: $0, fact: "Checking...", good: nil) }
-    rows[0] = Self.ratingList()
+    guard !busy else { return }
+    rows = ["Your tournament", "FIDE rating list", "Swiss-Manager", "Printing", "chess-results.com", "Copy outside this Mac", "Charger and space"].map { CheckRow(name: $0, fact: "Checking...", good: nil) }
+    func later(_ i: Int, _ work: @escaping () -> CheckRow) { DispatchQueue.global().async { let row = work(); DispatchQueue.main.async { self.rows[i] = row } } }
+    rows[1] = Self.ratingList(); rows[5] = Self.copy()
+    later(0) { Self.tournament(Files.tournaments()) }
     let version = Report.swissVersion
     Versions.latest { list in
       let ok = (Versions.builtIn.tested + (list?.tested ?? [])).contains(version)
-      self.rows[1] = CheckRow(name: "Swiss-Manager", fact: ok ? "Version \(version), tested on Mac" : "Version \(version) is not tested on Mac yet", good: ok)
+      self.rows[2] = CheckRow(name: "Swiss-Manager", fact: ok ? "Version \(version), tested on Mac" : "Version \(version) is not tested on Mac yet", good: ok)
     }
-    DispatchQueue.global().async {
-      let ok = Self.printTest()
-      DispatchQueue.main.async { self.rows[2] = CheckRow(name: "Printing", fact: ok ? "A test page turned into a PDF" : "The test page failed. Run Swiss-Manager Setup, then Repair.", good: ok) }
-    }
-    DispatchQueue.global().async {
+    later(3) { Self.printing(pdf: Self.printTest(), lpstat: run("/usr/bin/env", ["LC_ALL=C", "/usr/bin/lpstat", "-p"]).text) }
+    later(4) {
       let ok = run("/usr/bin/curl", ["-sIL", "-o", "/dev/null", "--max-time", "10", "https://chess-results.com"]).code == 0
-      DispatchQueue.main.async { self.rows[3] = CheckRow(name: "chess-results.com", fact: ok ? "This Mac can reach it" : "This Mac can't reach it. Check your internet connection.", good: ok) }
+      return CheckRow(name: "chess-results.com", fact: ok ? "This Mac can reach it" : "This Mac can't reach it. Check your internet connection.", good: ok)
     }
-    if SecondCopy.folder == nil {
-      rows[4] = CheckRow(name: "Copy outside this Mac", fact: "Tournaments are only on this Mac", good: false, button: "Choose a place")
-    } else if let d = SecondCopy.newest, FileManager.default.fileExists(atPath: SecondCopy.folder!.path) {
-      rows[4] = CheckRow(name: "Copy outside this Mac", fact: "\(SecondCopy.place.prefix(1).uppercased())\(SecondCopy.place.dropFirst()), from \(when(d))", good: true)
-    } else {
-      rows[4] = CheckRow(name: "Copy outside this Mac", fact: "No copy found \(SecondCopy.place). Is it connected?", good: false, button: "Choose a place")
+    later(6) {
+      let free = (try? Paths.home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
+      return Self.power(run("/usr/bin/pmset", ["-g", "batt"]).text, free: free)
     }
-    let free = (try? Paths.home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
-    if free < 3_000_000_000 { rows.append(CheckRow(name: "Free space", fact: "Less than 3 GB left on this Mac", good: false)) }
-    if run("/usr/bin/pmset", ["-g", "batt"]).text.contains("discharging") { rows.append(CheckRow(name: "Battery", fact: "Not charging. Bring your charger.", good: false)) }
   }
+  // What no computer can check. Seven lines, so that the pawn needs seven moves to become a queen.
+  static let hall = [("Practice", "I ran a practice tournament on this Mac"), ("Players", "Names, ratings and federations are checked"), ("Paper", "I printed a page on the printer in the hall"),
+                     ("Power", "I have my charger and an extension lead"), ("USB stick", "I have a stick for copies of the tournament"), ("Internet", "My phone can help if the hall's internet fails"),
+                     ("Plan B", "Another computer with Swiss-Manager can take over")]
+  @Published var inHall = false
+  @Published var ticks = Set(UserDefaults.standard.stringArray(forKey: "HallTicks") ?? [])
+  func tick(_ name: String) { if ticks.remove(name) == nil { ticks.insert(name) }; UserDefaults.standard.set(ticks.sorted(), forKey: "HallTicks") }
+  func clearTicks() { ticks = []; UserDefaults.standard.removeObject(forKey: "HallTicks") }
+  var moves: Int { inHall ? Self.hall.filter { ticks.contains($0.0) }.count : rows.filter { $0.good == true }.count }
   static func printTest() -> Bool {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("smm-check-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -383,47 +416,92 @@ final class CheckModel: ObservableObject {
     return made.contains { PDFDocument(url: $0)?.pageCount == 1 }
   }
 }
+/// Three files of a board. The pawn goes up one square for each thing that is ready, and becomes a queen on the last.
+struct ClimbBoard: View {
+  let moves: Int
+  @Environment(\.accessibilityReduceMotion) var still
+  var body: some View {
+    let rank = min(moves, 7), side: CGFloat = 65
+    return ZStack(alignment: .topLeading) {
+      ForEach(0..<24, id: \.self) { i in
+        let row = i / 3, file = i % 3, dark = (row + file) % 2 == 0
+        (dark ? Look.dark : Look.light).overlay(
+          Text(file == 0 ? "\(8 - row)" : "").font(.system(size: 11, weight: .semibold)).foregroundColor(dark ? .white.opacity(0.85) : Look.dark).padding(5), alignment: .bottomLeading)
+          .frame(width: side, height: side).offset(x: CGFloat(file) * side, y: CGFloat(row) * side)
+      }
+      ZStack { Look.mark; PieceView(piece: rank == 7 ? .queen : .pawn, size: 50) }.frame(width: side, height: side).offset(x: side, y: CGFloat(7 - rank) * side)
+        .animation(still ? nil : .spring(response: 0.45, dampingFraction: 0.75), value: rank)
+    }.frame(width: 3 * side, height: 8 * side, alignment: .topLeading).accessibilityHidden(true)
+  }
+}
 struct CheckView: View {
   @ObservedObject var m: CheckModel
+  func mark(_ good: Bool?) -> some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 6).fill(good == true ? Look.go : good == false ? Look.mark : Color.clear)
+      if good == nil { RoundedRectangle(cornerRadius: 6).strokeBorder(Look.edge, lineWidth: 1.5) }
+      if good == true { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundColor(Look.goInk) }
+      if good == false { Text("!").font(.system(size: 16, weight: .bold)).foregroundColor(Look.pieceInk) }
+    }.frame(width: 24, height: 24)
+  }
+  func line(_ name: String, _ fact: String, _ good: Bool?) -> some View {
+    HStack(spacing: 14) {
+      mark(good)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(name).font(.system(size: 14.5, weight: .semibold)).foregroundColor(Look.ink)
+        Text(fact).font(.system(size: 13.5)).foregroundColor(Look.soft).lineLimit(1).minimumScaleFactor(0.85)
+      }
+    }
+  }
+  func tab(_ name: String, _ hall: Bool) -> some View {
+    Button { m.inHall = hall } label: {
+      Text(name).font(.system(size: 13, weight: .semibold)).foregroundColor(m.inHall == hall ? Look.goInk : Look.soft).padding(.horizontal, 14).frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 7).fill(m.inHall == hall ? Look.go : Color.clear)).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(m.inHall == hall ? .isSelected : [])
+  }
+  var title: String {
+    if m.inHall { return m.moves == 7 ? "Ready for the hall" : "Before you go to the hall" }
+    return m.busy ? "Checking this Mac" : m.bad == 0 ? "Ready for round 1" : m.bad == 1 ? "One thing to do" : "\(m.bad) things to do"
+  }
+  var note: String {
+    if m.inHall { return m.moves == 7 ? "Good luck with your tournament." : "Tick what is done. \(m.moves) of 7." }
+    return m.busy ? "This takes a few seconds." : m.bad == 0 ? "Everything on this Mac is fine." : "Everything else on this Mac is fine."
+  }
   var body: some View {
-    // Battery and free space only appear when there is a problem; then rows are lower.
-    let h: CGFloat = m.rows.count > 5 ? 325 / CGFloat(m.rows.count) : 65
-    return ZStack(alignment: .topLeading) {
-      VStack(spacing: 0) {
-        Rectangle().fill(Look.dark).frame(width: 65, height: 65); Rectangle().fill(Look.light).frame(width: 65, height: 65)
-        ForEach(0..<m.rows.count, id: \.self) { i in
-          let good = m.rows[i].good, dark = i % 2 == 0
-          ZStack {
-            good == false ? Look.mark : dark ? Look.dark : Look.light
-            if good == false { Text("!").font(.system(size: 30, weight: .bold)).foregroundColor(Look.pieceInk) }
-            if good == true { Image(systemName: "checkmark").font(.system(size: 21, weight: .semibold)).foregroundColor(dark ? .white : Color(NSColor(hex: 0x1F5C42))) }
-          }.frame(width: 65, height: h)
-        }
-        Rectangle().fill(Look.light).frame(width: 65, height: 65)
-      }.accessibilityHidden(true)
+    HStack(spacing: 0) {
+      ClimbBoard(moves: m.moves)
       VStack(alignment: .leading, spacing: 0) {
-        VStack(alignment: .leading, spacing: 8) {
-          Title(m.busy ? "Checking this Mac" : m.bad == 0 ? "Ready for round 1" : m.bad == 1 ? "One thing to do before round 1" : "\(m.bad) things to do before round 1", size: 29)
-          Note(m.busy ? "This takes a few seconds." : m.bad == 0 ? "Everything on this Mac is fine." : "Everything else on this Mac is fine.")
-        }.padding(.top, 40).frame(height: 130, alignment: .topLeading)
-        ForEach(0..<m.rows.count, id: \.self) { i in
-          HStack {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(m.rows[i].name).font(.system(size: 15, weight: .semibold)).foregroundColor(Look.ink)
-              Text(m.rows[i].fact).font(.system(size: 14)).foregroundColor(Look.soft)
-            }.accessibilityElement(children: .combine).accessibilityValue(m.rows[i].good == false ? "To do" : m.rows[i].good == true ? "Ready" : "Checking")
-            Spacer()
-            if let b = m.rows[i].button {
-              Button(b) { if let help = m.rows[i].help { m.rows[i].fact = help; m.rows[i].button = nil } else { m.settings() } }.buttonStyle(QuietButton()).fixedSize()
-            }
-          }.frame(height: h)
+        HStack(spacing: 4) { tab("This Mac", false); tab("In the hall", true) }.padding(3).background(RoundedRectangle(cornerRadius: 10).fill(Look.panel))
+        Title(title, size: 27).padding(.top, 14)
+        Note(note, size: 14).padding(.top, 4).padding(.bottom, 10)
+        if m.inHall {
+          ForEach(CheckModel.hall, id: \.0) { item in
+            Button { m.tick(item.0) } label: { HStack { line(item.0, item.1, m.ticks.contains(item.0) ? true : nil); Spacer() }.frame(height: 44).contentShape(Rectangle()) }
+              .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityValue(m.ticks.contains(item.0) ? "Done" : "Not done")
+          }
+        } else {
+          ForEach(0..<m.rows.count, id: \.self) { i in
+            HStack {
+              line(m.rows[i].name, m.rows[i].fact, m.rows[i].good).accessibilityElement(children: .combine).accessibilityValue(m.rows[i].good == false ? "To do" : m.rows[i].good == true ? "Ready" : "Checking")
+              Spacer(minLength: 8)
+              if let b = m.rows[i].button {
+                Button(b) {
+                  if let l = m.rows[i].link.flatMap(URL.init(string:)) { NSWorkspace.shared.open(l) }
+                  else if let help = m.rows[i].help { m.rows[i].fact = help; m.rows[i].button = nil } else { m.settings() }
+                }.buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundColor(Look.ink).padding(.horizontal, 11).frame(height: 28)
+                  .background(RoundedRectangle(cornerRadius: 7).strokeBorder(Look.edge)).fixedSize()
+              }
+            }.frame(height: 44)
+          }
         }
+        Spacer(minLength: 0)
         HStack(spacing: 10) {
           Spacer()
-          Button("Check again") { m.check() }.buttonStyle(QuietButton()).fixedSize()
+          if m.inHall { Button("Start again") { m.clearTicks() }.buttonStyle(QuietButton()).fixedSize().disabled(m.moves == 0).opacity(m.moves == 0 ? 0.4 : 1) }
+          else { Button("Check again") { m.check() }.buttonStyle(QuietButton()).fixedSize().disabled(m.busy).opacity(m.busy ? 0.4 : 1) }
           Button("Open Swiss-Manager") { m.open() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction).fixedSize()
-        }.frame(height: 65)
-      }.padding(.leading, 93).padding(.trailing, 34)
+        }
+      }.padding(EdgeInsets(top: 20, leading: 30, bottom: 18, trailing: 28))
     }.frame(width: 760, height: 520, alignment: .topLeading)
   }
 }
@@ -793,9 +871,13 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let t = { (n: String, c: [Copy]) in Tournament(file: URL(fileURLWithPath: "/\(n).TUNx"), copies: c) }
       save("earlier-copy", CopiesView(m: CopiesModel([t("Lagos Open", [c(3, nil), c(12, 3), c(159, 2), c(286, 1)]), t("Club Championship", []), t("Schools Under 12", [])])))
       let k = CheckModel()
-      k.rows = [CheckRow(name: "FIDE rating list", fact: "You updated it in November. The December list is out.", good: false, button: "How to update it"), CheckRow(name: "Swiss-Manager", fact: "Version 15.0.0.17, tested on Mac", good: true),
-                CheckRow(name: "Printing", fact: "A test page turned into a PDF", good: true), CheckRow(name: "chess-results.com", fact: "This Mac can reach it", good: true), CheckRow(name: "Copy outside this Mac", fact: "On USB STICK, from today, 08:50", good: true)]
-      save("check-to-do", CheckView(m: k)); k.rows[0] = CheckRow(name: "FIDE rating list", fact: "Updated in December", good: true); save("check-ready", CheckView(m: k))
+      let usual = [CheckRow(name: "Your tournament", fact: "Lagos Open, saved today, 08:41", good: true), CheckRow(name: "FIDE rating list", fact: "Updated in December", good: true), CheckRow(name: "Swiss-Manager", fact: "Version 15.0.0.17, tested on Mac", good: true),
+                   CheckModel.printing(pdf: true, lpstat: "printer HP_LaserJet is idle.  enabled since today"), CheckRow(name: "chess-results.com", fact: "This Mac can reach it", good: true),
+                   CheckRow(name: "Copy outside this Mac", fact: "On USB STICK, from today, 08:50", good: true), CheckModel.power("100%; charged", free: 120_000_000_000)]
+      k.rows = usual; save("check-ready", CheckView(m: k))
+      k.rows[1] = CheckRow(name: "FIDE rating list", fact: "You updated it in November. The December list is out.", good: false, button: "How to update it"); k.rows[3] = CheckModel.printing(pdf: true, lpstat: "")
+      k.rows[5] = CheckRow(name: "Copy outside this Mac", fact: "Tournaments are only on this Mac", good: false, button: "Choose a place"); save("check-to-do", CheckView(m: k))
+      k.inHall = true; k.ticks = ["Practice", "Players", "Power"]; save("check-hall", CheckView(m: k))
       let s = SettingsModel(); s.version = "15.0.0.17"; s.status = "Tested on Mac"; s.previous = "15.0.0.16"; s.size = 1; save("settings", SettingsView(m: s))
     }
   }
@@ -847,6 +929,10 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     want("sees Swiss-Manager beside another window", sees(main, CGRect(x: 200, y: 90, width: 1000, height: 700)))
     want("ignores a window on a desktop that slides away", !sees(main.offsetBy(dx: -3150, dy: 0), CGRect(x: 200, y: 90, width: 1000, height: 700)))
     want("never leaves an app in full screen", !sees(main, screen) && !sees(main, CGRect(x: 0, y: 33, width: 1512, height: 949)))
+    want("reads the printers", CheckModel.printing(pdf: true, lpstat: "printer HP_Laser is idle.  enabled since x\nprinter B disabled since x -").fact == "PDF works. Printer: HP Laser and 1 more"
+      && CheckModel.printing(pdf: true, lpstat: "printer B disabled since x -").good == false && CheckModel.printing(pdf: true, lpstat: "lpstat: No destinations added.").good == true && CheckModel.printing(pdf: false, lpstat: "").good == false)
+    want("reads charger and space", CheckModel.power("-InternalBattery-0 63%; discharging; 3:10", free: 9_000_000_000).fact == "On battery, 63%. Plug in your charger."
+      && CheckModel.power("Now drawing from 'AC Power'", free: 9_000_000_000).fact == "Plugged in, 9 GB free" && CheckModel.power("100%; charged", free: 2_000_000_000).good == false)
     want("compares versions", isNewer("15.0.0.100", than: "15.0.0.17") && !isNewer("1.0.0", than: "1.0.0"))
     if dir.path.contains("printing") || CommandLine.arguments.count > 3 { want("prints a test page", CheckModel.printTest()) }
     return ok
