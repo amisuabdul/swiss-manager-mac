@@ -174,12 +174,33 @@ final class PrintModel: ObservableObject {
     page = min(max(0, page + by), pages - 1); copied = false
   }
   func print() {
-    let info = NSPrintInfo.shared.copy() as! NSPrintInfo
-    info.paperSize = NSSize(width: 595, height: 842)
-    info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
-    guard let op = document?.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true) else { return }
-    op.jobTitle = name
+    guard let op = document.flatMap({ Self.operation($0, title: name) }) else { return }
     if let w = window { op.runModal(for: w, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
+  }
+  /// Prints on the paper this Mac uses, A4 or US Letter, and makes the page fit.
+  static func operation(_ document: PDFDocument, title: String, info: NSPrintInfo = .shared) -> NSPrintOperation? {
+    let info = info.copy() as! NSPrintInfo
+    info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
+    let op = document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)
+    op?.jobTitle = title
+    op?.printPanel.options.formUnion([.showsCopies, .showsPageRange, .showsPaperSize, .showsPreview])
+    return op
+  }
+  /// A page to try the printer in the hall with. The frame shows if an edge is cut off.
+  static func testPage(_ size: NSSize = NSPrintInfo.shared.paperSize) -> PDFDocument {
+    let image = NSImage(size: size, flipped: true) { b in
+      NSColor.white.setFill(); b.fill(); NSColor.black.set()
+      let frame = NSBezierPath(rect: b.insetBy(dx: 28, dy: 28)); frame.lineWidth = 1.5; frame.stroke()
+      func text(_ t: String, _ y: CGFloat, _ s: CGFloat, _ w: NSFont.Weight = .regular) { (t as NSString).draw(in: NSRect(x: 60, y: y, width: b.width - 120, height: 90), withAttributes: [.font: NSFont.systemFont(ofSize: s, weight: w), .foregroundColor: NSColor.black]) }
+      text("The printer works", 70, 30, .bold)
+      text("You should see a complete frame around this page. If a side is missing, choose another paper size in the print window.", 120, 13)
+      text("Names: Müller, Łukasz, Đorđević, Иванова, Παπαδόπουλος, Adébáyọ̀", 180, 13)
+      for i in 0..<64 where (i / 8 + i % 8) % 2 == 1 { NSRect(x: 60 + CGFloat(i % 8) * 36, y: 230 + CGFloat(i / 8) * 36, width: 36, height: 36).fill() }
+      NSBezierPath(rect: NSRect(x: 60, y: 230, width: 288, height: 288)).stroke()
+      return true
+    }
+    let pdf = PDFDocument(); if let page = PDFPage(image: image) { pdf.insert(page, at: 0) }
+    return pdf
   }
   func copyPicture() {
     guard let p = document?.page(at: page), let png = picture(of: p) else { NSSound.beep(); return }
@@ -352,11 +373,16 @@ final class CheckModel: ObservableObject {
     guard pdf else { return CheckRow(name: "Printing", fact: "The test page failed. Run Swiss-Manager Setup, then Repair.", good: false) }
     let lines = lpstat.split(separator: "\n").filter { $0.hasPrefix("printer ") }
     func name(_ l: Substring) -> String { (l.split(separator: " ").dropFirst().first ?? "").replacingOccurrences(of: "_", with: " ") }
-    if let on = lines.first(where: { !$0.contains(" disabled ") }) { return CheckRow(name: "Printing", fact: "PDF works. Printer: \(name(on))\(lines.count > 1 ? " and \(lines.count - 1) more" : "")", good: true) }
+    if let on = lines.first(where: { !$0.contains(" disabled ") }) { return CheckRow(name: "Printing", fact: "PDF works. Printer: \(name(on))\(lines.count > 1 ? " and \(lines.count - 1) more" : "")", good: true, button: "Print a test page", link: testPage) }
     if let off = lines.first { return CheckRow(name: "Printing", fact: "PDF works, but \(name(off)) is paused", good: false, button: "Open printers", link: printers) }
     return CheckRow(name: "Printing", fact: "PDF works. No printer is set up on this Mac.", good: true, button: "Add a printer", link: printers)
   }
+  static let testPage = "test-page"
   static let printers = "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension"
+  static func website(_ ok: Bool, online: Bool) -> CheckRow {
+    CheckRow(name: "chess-results.com", fact: ok ? "This Mac can reach it" : online ? "The website doesn't answer. Try again later." : "No internet. You need it to publish and for rating lists.", good: ok,
+             button: ok || online ? nil : "Open Wi-Fi", link: "x-apple.systempreferences:com.apple.wifi-settings-extension")
+  }
   /// From "pmset -g batt".
   static func power(_ batt: String, free: Int64) -> CheckRow {
     let percent = batt.range(of: "\\d+%", options: .regularExpression).map { String(batt[$0]) }
@@ -385,7 +411,7 @@ final class CheckModel: ObservableObject {
     later(3) { Self.printing(pdf: Self.printTest(), lpstat: run("/usr/bin/env", ["LC_ALL=C", "/usr/bin/lpstat", "-p"]).text) }
     later(4) {
       let ok = run("/usr/bin/curl", ["-sIL", "-o", "/dev/null", "--max-time", "10", "https://chess-results.com"]).code == 0
-      return CheckRow(name: "chess-results.com", fact: ok ? "This Mac can reach it" : "This Mac can't reach it. Check your internet connection.", good: ok)
+      return Self.website(ok, online: ok || run("/sbin/route", ["-n", "get", "default"]).code == 0)
     }
     later(6) {
       let free = (try? Paths.home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
@@ -396,11 +422,17 @@ final class CheckModel: ObservableObject {
   static let hall = [("Practice", "I ran a practice tournament on this Mac"), ("Players", "Names, ratings and federations are checked"), ("Paper", "I printed a page on the printer in the hall"),
                      ("Power", "I have my charger and an extension lead"), ("USB stick", "I have a stick for copies of the tournament"), ("Internet", "My phone can help if the hall's internet fails"),
                      ("Plan B", "Another computer with Swiss-Manager can take over")]
-  @Published var inHall = false
+  static let round = [("Absent players", "Players who can't come are excluded"), ("Pairing", "The round is paired, and I read it through"), ("Pairings out", "Printed for the wall or sent to the group"),
+                      ("No-shows", "Players who didn't arrive are marked"), ("Results", "All results are in and match the slips"), ("Standings", "Printed before I pair the next round"),
+                      ("Saved", "The tournament is saved")]
+  @Published var tab = 0   // this Mac, in the hall, each round
+  @Published var number = max(1, UserDefaults.standard.integer(forKey: "RoundNumber"))
+  var list: [(String, String)] { tab == 1 ? Self.hall : Self.round }
+  func go(to n: Int) { number = n; UserDefaults.standard.set(n, forKey: "RoundNumber"); clearTicks() }
   @Published var ticks = Set(UserDefaults.standard.stringArray(forKey: "HallTicks") ?? [])
   func tick(_ name: String) { if ticks.remove(name) == nil { ticks.insert(name) }; UserDefaults.standard.set(ticks.sorted(), forKey: "HallTicks") }
-  func clearTicks() { ticks = []; UserDefaults.standard.removeObject(forKey: "HallTicks") }
-  var moves: Int { inHall ? Self.hall.filter { ticks.contains($0.0) }.count : rows.filter { $0.good == true }.count }
+  func clearTicks() { ticks.subtract(list.map(\.0)); UserDefaults.standard.set(ticks.sorted(), forKey: "HallTicks") }
+  var moves: Int { tab > 0 ? list.filter { ticks.contains($0.0) }.count : rows.filter { $0.good == true }.count }
   static func printTest() -> Bool {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("smm-check-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -453,29 +485,30 @@ struct CheckView: View {
       }
     }
   }
-  func tab(_ name: String, _ hall: Bool) -> some View {
-    Button { m.inHall = hall } label: {
-      Text(name).font(.system(size: 13, weight: .semibold)).foregroundColor(m.inHall == hall ? Look.goInk : Look.soft).padding(.horizontal, 14).frame(height: 28)
-        .background(RoundedRectangle(cornerRadius: 7).fill(m.inHall == hall ? Look.go : Color.clear)).contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityAddTraits(m.inHall == hall ? .isSelected : [])
+  func tab(_ name: String, _ n: Int) -> some View {
+    Button { m.tab = n } label: {
+      Text(name).font(.system(size: 13, weight: .semibold)).foregroundColor(m.tab == n ? Look.goInk : Look.soft).padding(.horizontal, 14).frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 7).fill(m.tab == n ? Look.go : Color.clear)).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(m.tab == n ? .isSelected : [])
   }
   var title: String {
-    if m.inHall { return m.moves == 7 ? "Ready for the hall" : "Before you go to the hall" }
+    if m.tab == 1 { return m.moves == 7 ? "Ready for the hall" : "Before you go to the hall" }
+    if m.tab == 2 { return m.moves == 7 ? "Round \(m.number) is done" : "Round \(m.number)" }
     return m.busy ? "Checking this Mac" : m.bad == 0 ? "Ready for round 1" : m.bad == 1 ? "One thing to do" : "\(m.bad) things to do"
   }
   var note: String {
-    if m.inHall { return m.moves == 7 ? "Good luck with your tournament." : "Tick what is done. \(m.moves) of 7." }
+    if m.tab > 0 { return m.moves < 7 ? "Tick what is done. \(m.moves) of 7." : m.tab == 1 ? "Good luck with your tournament." : "Give players a moment to check the standings." }
     return m.busy ? "This takes a few seconds." : m.bad == 0 ? "Everything on this Mac is fine." : "Everything else on this Mac is fine."
   }
   var body: some View {
     HStack(spacing: 0) {
       ClimbBoard(moves: m.moves)
       VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 4) { tab("This Mac", false); tab("In the hall", true) }.padding(3).background(RoundedRectangle(cornerRadius: 10).fill(Look.panel))
+        HStack(spacing: 4) { tab("This Mac", 0); tab("In the hall", 1); tab("Each round", 2) }.padding(3).background(RoundedRectangle(cornerRadius: 10).fill(Look.panel))
         Title(title, size: 27).padding(.top, 14)
         Note(note, size: 14).padding(.top, 4).padding(.bottom, 10)
-        if m.inHall {
-          ForEach(CheckModel.hall, id: \.0) { item in
+        if m.tab > 0 {
+          ForEach(m.list, id: \.0) { item in
             Button { m.tick(item.0) } label: { HStack { line(item.0, item.1, m.ticks.contains(item.0) ? true : nil); Spacer() }.frame(height: 44).contentShape(Rectangle()) }
               .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityValue(m.ticks.contains(item.0) ? "Done" : "Not done")
           }
@@ -486,7 +519,8 @@ struct CheckView: View {
               Spacer(minLength: 8)
               if let b = m.rows[i].button {
                 Button(b) {
-                  if let l = m.rows[i].link.flatMap(URL.init(string:)) { NSWorkspace.shared.open(l) }
+                  if m.rows[i].link == CheckModel.testPage { PrintModel.operation(PrintModel.testPage(), title: "Test page")?.run() }
+                  else if let l = m.rows[i].link.flatMap(URL.init(string:)) { NSWorkspace.shared.open(l) }
                   else if let help = m.rows[i].help { m.rows[i].fact = help; m.rows[i].button = nil } else { m.settings() }
                 }.buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundColor(Look.ink).padding(.horizontal, 11).frame(height: 28)
                   .background(RoundedRectangle(cornerRadius: 7).strokeBorder(Look.edge)).fixedSize()
@@ -497,7 +531,9 @@ struct CheckView: View {
         Spacer(minLength: 0)
         HStack(spacing: 10) {
           Spacer()
-          if m.inHall { Button("Start again") { m.clearTicks() }.buttonStyle(QuietButton()).fixedSize().disabled(m.moves == 0).opacity(m.moves == 0 ? 0.4 : 1) }
+          if m.tab == 2, m.moves == 7 { Button("Next round") { m.go(to: m.number + 1) }.buttonStyle(QuietButton()).fixedSize() }
+          else if m.tab == 2, m.moves == 0, m.number > 1 { Button("Back to round 1") { m.go(to: 1) }.buttonStyle(QuietButton()).fixedSize() }
+          else if m.tab > 0 { Button("Start again") { m.clearTicks() }.buttonStyle(QuietButton()).fixedSize().disabled(m.moves == 0).opacity(m.moves == 0 ? 0.4 : 1) }
           else { Button("Check again") { m.check() }.buttonStyle(QuietButton()).fixedSize().disabled(m.busy).opacity(m.busy ? 0.4 : 1) }
           Button("Open Swiss-Manager") { m.open() }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction).fixedSize()
         }
@@ -877,7 +913,8 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       k.rows = usual; save("check-ready", CheckView(m: k))
       k.rows[1] = CheckRow(name: "FIDE rating list", fact: "You updated it in November. The December list is out.", good: false, button: "How to update it"); k.rows[3] = CheckModel.printing(pdf: true, lpstat: "")
       k.rows[5] = CheckRow(name: "Copy outside this Mac", fact: "Tournaments are only on this Mac", good: false, button: "Choose a place"); save("check-to-do", CheckView(m: k))
-      k.inHall = true; k.ticks = ["Practice", "Players", "Power"]; save("check-hall", CheckView(m: k))
+      k.tab = 1; k.ticks = ["Practice", "Players", "Power"]; save("check-hall", CheckView(m: k))
+      k.tab = 2; k.number = 3; k.ticks = ["Absent players", "Pairing", "Pairings out", "No-shows"]; save("check-round", CheckView(m: k))
       let s = SettingsModel(); s.version = "15.0.0.17"; s.status = "Tested on Mac"; s.previous = "15.0.0.16"; s.size = 1; save("settings", SettingsView(m: s))
     }
   }
@@ -931,6 +968,28 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     want("never leaves an app in full screen", !sees(main, screen) && !sees(main, CGRect(x: 0, y: 33, width: 1512, height: 949)))
     want("reads the printers", CheckModel.printing(pdf: true, lpstat: "printer HP_Laser is idle.  enabled since x\nprinter B disabled since x -").fact == "PDF works. Printer: HP Laser and 1 more"
       && CheckModel.printing(pdf: true, lpstat: "printer B disabled since x -").good == false && CheckModel.printing(pdf: true, lpstat: "lpstat: No destinations added.").good == true && CheckModel.printing(pdf: false, lpstat: "").good == false)
+    want("tells no internet from a silent website", CheckModel.website(false, online: false).button == "Open Wi-Fi" && CheckModel.website(false, online: true).button == nil && CheckModel.website(true, online: true).good == true)
+    // Names in other alphabets, through every step that touches a file
+    let world = dir.appendingPathComponent("Турнири"), stick = dir.appendingPathComponent("Копие"); try? fm.createDirectory(at: world, withIntermediateDirectories: true); try? fm.createDirectory(at: stick, withIntermediateDirectories: true)
+    for (n, name) in ["Купа София", "Λευκός Πύργος", "Tọ́jú Adébáyọ̀", "上海公开赛"].enumerated() {
+      let f = world.appendingPathComponent(name + ".TUNx"), b = world.appendingPathComponent(name + ".TUNx_round_2.bak")
+      for u in [f, b] { try? "\(n)".write(to: u, atomically: true, encoding: .utf8); try? fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: u.path) }
+    }
+    SecondCopy.update(from: world, to: stick, keep: 3)
+    let abroad = Files.tournaments(in: world)
+    want("finds, copies and restores names in other alphabets", abroad.count == 4 && abroad.allSatisfy { t in t.copies.first?.round == 2 && ((try? fm.contentsOfDirectory(atPath: stick.appendingPathComponent("Swiss-Manager copies/\(t.name)").path))?.count == 1)
+      && (try? Files.restore(t.copies[0], of: t))?.lastPathComponent == "\(t.name) (round 2).TUNx" })
+    // Printing into a file, as a printer would get it
+    func printed(_ page: NSSize, on paper: NSSize) -> NSSize? {
+      let out = dir.appendingPathComponent("paper-\(UUID().uuidString).pdf"), info = NSPrintInfo.shared.copy() as! NSPrintInfo
+      info.paperSize = paper; info.jobDisposition = .save; info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = out
+      guard let op = PrintModel.operation(PrintModel.testPage(page), title: "Test", info: info) else { return nil }
+      op.showsPrintPanel = false; op.showsProgressPanel = false
+      return op.run() ? PDFDocument(url: out).flatMap { $0.pageCount == 1 ? $0.page(at: 0)?.bounds(for: .mediaBox).size : nil } : nil
+    }
+    let a4 = NSSize(width: 595, height: 842), letter = NSSize(width: 612, height: 792)
+    func near(_ a: NSSize?, _ b: NSSize) -> Bool { a.map { abs(min($0.width, $0.height) - min(b.width, b.height)) < 2 && abs(max($0.width, $0.height) - max(b.width, b.height)) < 2 } ?? false }
+    want("prints one page on A4 and on US Letter", near(printed(a4, on: a4), a4) && near(printed(a4, on: letter), letter) && near(printed(NSSize(width: 842, height: 595), on: a4), a4))
     want("reads charger and space", CheckModel.power("-InternalBattery-0 63%; discharging; 3:10", free: 9_000_000_000).fact == "On battery, 63%. Plug in your charger."
       && CheckModel.power("Now drawing from 'AC Power'", free: 9_000_000_000).fact == "Plugged in, 9 GB free" && CheckModel.power("100%; charged", free: 2_000_000_000).good == false)
     want("compares versions", isNewer("15.0.0.100", than: "15.0.0.17") && !isNewer("1.0.0", than: "1.0.0"))

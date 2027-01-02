@@ -17,11 +17,13 @@ cat >"$PS"
 mkdir -p "$OUT" || fail
 
 # Name the file after the list. Wine writes "Müller" as "M\374ller". Characters
-# that mean something else in a file name or to Ghostscript are left out.
+# that mean something else in a file name or to Ghostscript are left out. Wine
+# writes letters it can't express, such as Cyrillic, as "?". Such a name is "List".
 raw="$(LC_ALL=C sed -n 's/^%%Title: *//p;/^%%EndComments/q' "$PS" | head -n 1)"
 case "$raw" in "("*")") raw="${raw#(}"; raw="${raw%)}" ;; esac
 TITLE="$(printf '%b' "$(printf '%s' "$raw" | LC_ALL=C sed -E 's/\\([0-7]{3})/\\0\1/g')" |
   iconv -f CP1252 -t UTF-8 2>/dev/null | LC_ALL=C tr -d '\000-\037/:\\%?*"<>|' | LC_ALL=en_US.UTF-8 cut -c1-80)"
+case "$raw" in *"??"*) TITLE="List" ;; esac
 BASE="$OUT/${TITLE:-Swiss-Manager} $(date '+%Y-%m-%d %H.%M.%S')"
 FILE="$BASE.pdf"; N=2
 while [ -e "$FILE" ]; do FILE="$BASE ($N).pdf"; N=$((N + 1)); done

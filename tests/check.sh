@@ -64,6 +64,12 @@ echo "pass  32-bit program, 20 runs: ${LINE//$'\r'/}"
 print_page "$SUPPORT/pdf-printing/print-to-pdf"
 echo "pass  the installed converter works too"
 
+# Names in other alphabets, as the app starts Wine: without a language setting.
+mkdir "$HOME/Турнири"; echo ok >"$HOME/Турнири/Купа София.TUNx"
+(cd "$HOME/Турнири" && env -u LANG -u LC_ALL -u LC_CTYPE "$BIN/wine" cmd /c copy "Купа София.TUNx" "Λευκός 上海.bak" >/dev/null)
+cmp "$HOME/Турнири/Купа София.TUNx" "$HOME/Турнири/Λευκός 上海.bak"
+echo "pass  Wine copies files with names in other alphabets"
+
 ./uninstall.sh --purge
 [ ! -e "$SUPPORT" ] && [ -d "$HOME/Swiss-Manager/Printed" ]
 echo "pass  removed, tournaments folder kept"

@@ -6,6 +6,9 @@ Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 
 - A new tournament check. Your pawn moves up the board with each thing that is ready, and becomes a queen. It now also shows your latest tournament, your printer, and charger and space.
 - "In the hall": a second list to tick before you leave, from the practice tournament to the charger.
+- "Each round": a third list with the seven steps of a round, and a button for the next round.
+- "Print a test page", to try the printer in the hall. Lists now print on the paper your Mac uses, A4 or US Letter.
+- Lists with a name in Cyrillic or Greek are saved as "List" with the date, not with an empty name.
 - "Leave a tip" in the last window of Setup and in the pawn menu. It opens a page where you choose your currency. Tips are optional and change nothing in the app.
 
 **New in 1.0.1**
