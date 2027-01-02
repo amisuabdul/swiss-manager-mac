@@ -1238,6 +1238,8 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       want("a phone sends a result", ask("/api/state", key: k).1.contains("Иванов") && ask("/api/result", ["round": 2, "board": 1, "result": "1/2"], key: k).0 == 200)
       let made = saved.appendingPathComponent("Results for round 2, x.xml"); _ = js("window.webkit.messageHandlers.app.postMessage({ save:'Results for round 2, x.xml', text:Tools.xml(2, resultsDesk.games, resultsDesk.now.entries, {}).text }); ''")
       want("the file for Swiss-Manager is next to the exports", t.waits("document.getElementById('fileNote').textContent.includes('Results for round 2, x.xml')") && ((try? String(contentsOf: made, encoding: .utf8)) ?? "").contains("Round=\"2\" PlayerWhiteSNo=\"2\" PlayerBlackSNo=\"1\" Res=\"1/2\""))
+      _ = js("document.getElementById('savePlayers').click(); ''"); let twenty = dir.appendingPathComponent("Exports/Practice tournament.trf")
+      want("the practice players are saved for Swiss-Manager", t.waits("document.getElementById('playersNote').textContent.includes('Practice tournament.trf')") && ((try? String(contentsOf: twenty, encoding: .utf8)) ?? "").components(separatedBy: "\r\n001 ").count == 21)
       want("that file is not taken for an export", Exports.look(made) == nil)
       _ = js("document.getElementById('collectStop').click(); ''"); let off = Date(timeIntervalSinceNow: 3); while t.door != nil, Date() < off { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
       want("after Stop nobody can connect", t.door == nil && ask("/").0 == 0)

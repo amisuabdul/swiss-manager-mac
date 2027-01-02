@@ -133,9 +133,10 @@ final class ToolsWindow: NSWindow, WKNavigationDelegate, WKUIDelegate, WKScriptM
   }
   /// The file for Swiss-Manager goes next to the exported files. It never replaces another file.
   private func keep(_ name: String, _ text: String) {
-    let place = sent.last?.file.deletingLastPathComponent() ?? folder, base = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".").replacingOccurrences(of: ".xml", with: "")
+    let players = name.hasSuffix(".trf"), end = players ? "trf" : "xml", place = players ? folder : sent.last?.file.deletingLastPathComponent() ?? folder
+    let base = (name as NSString).deletingPathExtension.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
     for n in 1...50 {
-      let file = place.appendingPathComponent(n == 1 ? "\(base).xml" : "\(base) (\(n)).xml")
+      let file = place.appendingPathComponent(n == 1 ? "\(base).\(end)" : "\(base) (\(n)).\(end)")
       if FileManager.default.fileExists(atPath: file.path) { continue }
       do { try Data(text.utf8).write(to: file, options: .withoutOverwriting); web.callAsyncJavaScript("savedFile(name)", arguments: ["name": file.lastPathComponent], in: nil, in: .page); return } catch { break }
     }

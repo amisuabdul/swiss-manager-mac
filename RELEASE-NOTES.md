@@ -9,6 +9,7 @@ Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 - "Each round": a third list with the seven steps of a round, and a button for the next round.
 - Arbiter tools, in the pawn menu: pairings for the hall by board and by name, a round clock, a sign with a code for phones, and checks. Save the players and the results in Swiss-Manager with File > XML-Export, and they appear by themselves.
 - Results from the hall, in the Arbiter tools: helpers scan a code and tap the results on their phones, in the hall's own Wi-Fi and without internet. You accept each phone. Two different results for one board are shown to you. Then bring all results into Swiss-Manager with one import, or print the list and type them in. A list from another app works too.
+- Practice, in the Arbiter tools: an invented tournament with 20 players and ten tasks, from a late player to a wrong result, each with what you should see. It works in the free demo, and you can print the tasks for a workshop.
 - A new big screen for the hall: the pairings in large letters next to a clock that counts down to the round, with the default time if you want it. You can try it without a projector.
 - A bigger window after printing: a large preview you can click to enlarge, the name of your printer, and "Copy all pages" to paste every page into a WhatsApp group as pictures.
 - "Print a test page", to try the printer in the hall. Lists now print on the paper your Mac uses, A4 or US Letter.

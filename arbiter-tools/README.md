@@ -54,3 +54,11 @@ Errors come as `{"error":"..."}`: 400 not understood, 401 join first, 403 wrong 
 Without a connection, an app can give the arbiter a list to paste, one board in each line: `12;1-0`.
 
 **Not tested yet:** real phones, a hall Wi-Fi, more than two phones at once, and a real tournament.
+
+## Practice tournament
+
+The tab **Practice** has 20 invented players, a preparation step and ten tasks for two rounds. Each task says what the arbiter should see. The tasks can be printed, for a Mac or for Windows.
+
+Played through in Swiss-Manager 15.0.0.17 (demo, English) on 2 January 2027, with the file the button makes: the set-up, the late player, both pairings of round 2, the results typed with the keys, the player who leaves and the corrected result. `tests/arbiter-tools/practice-round-2.xml` is the export after it. Number 1 must get White, or all pairings differ.
+
+**Not tested yet:** the upload to chess-results with the demo, the tasks on a Windows computer, and a workshop with real people. A new version of Swiss-Manager may pair differently, so play it through again after an update.

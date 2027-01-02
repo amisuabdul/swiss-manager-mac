@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<Results>
+ <Tournament Key="0" Name="Practice tournament"/>
+ <Result Round="1" PairingNo="1" PlayerWhiteUniqueId="1" PlayerWhiteSNo="1" WhiteNationalId="" PlayerBlackUniqueId="11" PlayerBlackSNo="11" BlackNationalId="" Res="1:0" ResRtg=""/>
+ <Result Round="1" PairingNo="2" PlayerWhiteUniqueId="12" PlayerWhiteSNo="12" WhiteNationalId="" PlayerBlackUniqueId="2" PlayerBlackSNo="2" BlackNationalId="" Res="0:1" ResRtg=""/>
+ <Result Round="1" PairingNo="3" PlayerWhiteUniqueId="3" PlayerWhiteSNo="3" WhiteNationalId="" PlayerBlackUniqueId="13" PlayerBlackSNo="13" BlackNationalId="" Res="1:0F" ResRtg=""/>
+ <Result Round="1" PairingNo="4" PlayerWhiteUniqueId="14" PlayerWhiteSNo="14" WhiteNationalId="" PlayerBlackUniqueId="4" PlayerBlackSNo="4" BlackNationalId="" Res="1/2" ResRtg=""/>
+ <Result Round="1" PairingNo="5" PlayerWhiteUniqueId="5" PlayerWhiteSNo="5" WhiteNationalId="" PlayerBlackUniqueId="15" PlayerBlackSNo="15" BlackNationalId="" Res="1:0" ResRtg=""/>
+ <Result Round="1" PairingNo="6" PlayerWhiteUniqueId="16" PlayerWhiteSNo="16" WhiteNationalId="" PlayerBlackUniqueId="6" PlayerBlackSNo="6" BlackNationalId="" Res="1/2" ResRtg=""/>
+ <Result Round="1" PairingNo="7" PlayerWhiteUniqueId="7" PlayerWhiteSNo="7" WhiteNationalId="" PlayerBlackUniqueId="21" PlayerBlackSNo="17" BlackNationalId="" Res="1:0" ResRtg=""/>
+ <Result Round="1" PairingNo="8" PlayerWhiteUniqueId="17" PlayerWhiteSNo="18" WhiteNationalId="" PlayerBlackUniqueId="8" PlayerBlackSNo="8" BlackNationalId="" Res="1/2" ResRtg=""/>
+ <Result Round="1" PairingNo="9" PlayerWhiteUniqueId="9" PlayerWhiteSNo="9" WhiteNationalId="" PlayerBlackUniqueId="18" PlayerBlackSNo="19" BlackNationalId="" Res="1:0" ResRtg=""/>
+ <Result Round="1" PairingNo="10" PlayerWhiteUniqueId="19" PlayerWhiteSNo="20" WhiteNationalId="" PlayerBlackUniqueId="10" PlayerBlackSNo="10" BlackNationalId="" Res="1/2" ResRtg=""/>
+ <Result Round="1" PairingNo="11" PlayerWhiteUniqueId="20" PlayerWhiteSNo="21" WhiteNationalId="" PlayerBlackUniqueId="0" PlayerBlackSNo="-1" BlackNationalId="-" Res="1" ResRtg=""/>
+ <Result Round="2" PairingNo="1" PlayerWhiteUniqueId="20" PlayerWhiteSNo="21" WhiteNationalId="" PlayerBlackUniqueId="1" PlayerBlackSNo="1" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="2" PlayerWhiteUniqueId="2" PlayerWhiteSNo="2" WhiteNationalId="" PlayerBlackUniqueId="5" PlayerBlackSNo="5" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="3" PlayerWhiteUniqueId="3" PlayerWhiteSNo="3" WhiteNationalId="" PlayerBlackUniqueId="7" PlayerBlackSNo="7" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="4" PlayerWhiteUniqueId="4" PlayerWhiteSNo="4" WhiteNationalId="" PlayerBlackUniqueId="9" PlayerBlackSNo="9" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="5" PlayerWhiteUniqueId="6" PlayerWhiteSNo="6" WhiteNationalId="" PlayerBlackUniqueId="17" PlayerBlackSNo="18" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="6" PlayerWhiteUniqueId="8" PlayerWhiteSNo="8" WhiteNationalId="" PlayerBlackUniqueId="16" PlayerBlackSNo="16" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="7" PlayerWhiteUniqueId="19" PlayerWhiteSNo="20" WhiteNationalId="" PlayerBlackUniqueId="14" PlayerBlackSNo="14" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="8" PlayerWhiteUniqueId="11" PlayerWhiteSNo="11" WhiteNationalId="" PlayerBlackUniqueId="15" PlayerBlackSNo="15" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="9" PlayerWhiteUniqueId="21" PlayerWhiteSNo="17" WhiteNationalId="" PlayerBlackUniqueId="12" PlayerBlackSNo="12" BlackNationalId="" Res="" ResRtg=""/>
+ <Result Round="2" PairingNo="10" PlayerWhiteUniqueId="18" PlayerWhiteSNo="19" WhiteNationalId="" PlayerBlackUniqueId="13" PlayerBlackSNo="13" BlackNationalId="" Res="" ResRtg=""/>
+</Results>
