@@ -4,7 +4,7 @@ title: Swiss-Manager for Mac
 titleTemplate: For chess arbiters
 hero:
   name: Swiss-Manager on your Mac
-  tagline: For chess arbiters. The Swiss-Manager you know from Windows, on a Mac. Free and unofficial. Made by Amisu Abdulsemiu Omotoyosi.
+  tagline: For chess arbiters. The Swiss-Manager you know from Windows, on a Mac. Free. Made by Amisu Abdulsemiu Omotoyosi.
   image: { src: /setup.png, alt: The Setup window with a Start setup button next to a chessboard }
   actions:
     - { theme: brand, text: Download for Mac, link: 'https://github.com/amisuabdul/swiss-manager-mac/releases/latest/download/Swiss-Manager-Mac-Installer.dmg' }
@@ -32,4 +32,4 @@ features:
 
 ## Before you rely on it
 
-It is new. It works on the one Mac we tried, and nobody has run a real tournament with it yet. **Older Macs with an Intel chip may not work.** [Check your Mac](/help/tested), practise first, and have a Windows PC ready for your first event.
+It is new. It works on the Mac we tested and on one that an arbiter told us about. Nobody has run a real tournament with it yet. **Older Macs with an Intel chip may not work.** [Check your Mac](/help/tested), practise first, and have a Windows PC ready for your first event.

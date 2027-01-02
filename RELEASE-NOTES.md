@@ -1,4 +1,4 @@
-Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Free and unofficial.
+Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Free. Heinz Herzog, the author of Swiss-Manager, has agreed to it.
 
 **Download `Swiss-Manager-Mac-Installer.dmg`**, open it and double-click **Swiss-Manager Setup**. macOS stops it the first time because this project has no paid Apple certificate; the window shows the three clicks that allow it.
 

@@ -16,5 +16,5 @@ The menus, the pairings, the lists and the tournament files. If you know Swiss-M
 
 ## Good to know
 
-- It is **unofficial**. The author of Swiss-Manager doesn't make or support it. Please [report Mac problems here](/help/report), not there.
+- It is made by Amisu Abdulsemiu Omotoyosi. Heinz Herzog, the author of Swiss-Manager, has agreed to it, but he doesn't make or support it. Please [report Mac problems here](/help/report), not to him.
 - Swiss-Manager itself is downloaded from its author's website. You buy the [key](/guide/licence) there too, as on Windows.

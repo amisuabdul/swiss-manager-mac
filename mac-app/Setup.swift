@@ -249,7 +249,7 @@ struct Content: View {
       } buttons: {
         VStack(alignment: .leading, spacing: 2) {
           Text("Made by \(Project.author)").font(.system(size: 12.5, weight: .semibold)).foregroundColor(Look.ink)
-          Note("Unofficial and open source. Swiss-Manager's author doesn't make or support it.", size: 12.5)
+          Note("Open source, made by \(Project.author). Swiss-Manager's author has agreed to it, but he doesn't make or support it.", size: 12.5)
         }
         Spacer(minLength: 10)
         yes("Start setup") { m.start() }

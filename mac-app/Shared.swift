@@ -300,7 +300,7 @@ enum Report {
 }
 
 func showAbout() {
-  let text = NSMutableAttributedString(string: "Made by \(Project.author)\nUnofficial and open source. Swiss-Manager itself is by Heinz Herzog, who doesn't make or support this Mac version.\n",
+  let text = NSMutableAttributedString(string: "Made by \(Project.author)\nOpen source. Swiss-Manager itself is by Heinz Herzog. He has agreed to this Mac version, but he doesn't make it or support it, so it's unofficial.\n",
                                        attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
   text.append(NSAttributedString(string: "Website", attributes: [.link: URL(string: Project.site)!, .font: NSFont.systemFont(ofSize: 11)]))
   text.append(NSAttributedString(string: "   ", attributes: [.font: NSFont.systemFont(ofSize: 11)]))

@@ -6,7 +6,8 @@
 
 | Mac | macOS | Swiss-Manager | Result |
 | --- | --- | --- | --- |
-| MacBook Pro, M1 Pro | 27 | 15.0.0.17 | Works |
+| MacBook Pro, M1 Pro | 27 | 15.0.0.17 | Works. We tested it ourselves |
+| M5 | 27 | Not given | Works. An arbiter in the UK told us |
 | Other Macs with an Apple chip | | | Not tested by a person |
 | Macs with an Intel chip | | | **Not known to work.** Not tested by a person, see below |
 
