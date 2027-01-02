@@ -8,7 +8,7 @@ enum Project {
   static let page = "https://github.com/amisuabdul/swiss-manager-mac"
   static let site = "https://swiss-manager-mac.vercel.app"
   /// The address of the tip page. While it is empty, the app mentions tips nowhere.
-  static let tip = "https://selar.com/showlove/amisuabdul?currency=USD"
+  static let tip = "https://swiss-manager-mac.vercel.app/tip"
   static let versionsFile = "https://raw.githubusercontent.com/amisuabdul/swiss-manager-mac/main/versions.txt"
   static let appID = "io.github.amisuabdul.swiss-manager-mac"
   static var version: String { Bundle.main.object(forInfoDictionaryKey: "SMMVersion") as? String ?? "dev" }
