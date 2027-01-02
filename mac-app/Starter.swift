@@ -166,8 +166,9 @@ final class PrintModel: ObservableObject {
   init(_ file: URL) { self.file = file; document = PDFDocument(url: file) }
   var pages: Int { document?.pageCount ?? 1 }
   var image: NSImage { document?.page(at: page)?.thumbnail(of: NSSize(width: 816, height: 1152), for: .mediaBox) ?? NSImage() }
-  var name: String {
-    // "Pairings round 1 2026-12-31 19.13.35" without the date
+  var name: String { Self.name(file) }
+  /// "Pairings round 1 2026-12-31 19.13.35" without the date
+  static func name(_ file: URL) -> String {
     file.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d( \\(\\d+\\))?$", with: "", options: .regularExpression)
   }
   func turn(_ by: Int) {
@@ -260,28 +261,147 @@ struct PrintView: View {
   }
 }
 
-/// Fills a second screen or projector with the list and turns its pages.
-final class BigScreen: NSWindow {
-  private let pdf = PDFView(), time = NSTextField(labelWithString: ""), author = NSTextField(labelWithString: "")
+// MARK: - Big screen for the hall
+
+/// What the players see: the list, and a clock that counts down to the round.
+final class HallModel: ObservableObject {
+  @Published var file: URL? { didSet { load() } }
+  @Published var pictures: [NSImage] = []
+  @Published var page = 0
+  @Published var round = max(1, UserDefaults.standard.integer(forKey: "RoundNumber"))
+  @Published var start: Date?
+  @Published var late = UserDefaults.standard.integer(forKey: "DefaultTime")   // minutes after the start, 0: not shown
+  @Published var now = Date()
+  @Published var showing = false
+  let files: [URL]
   private var timer: Timer?, ticks = 0
-  init(_ file: URL, on screen: NSScreen) {
+  init(_ files: [URL], chosen: URL? = nil) { self.files = files; file = chosen ?? files.first; load() }
+  private func load() {
+    page = 0; ticks = 0
+    guard let file = file, let pdf = PDFDocument(url: file) else { pictures = []; return }
+    pictures = (0..<min(pdf.pageCount, 40)).compactMap { pdf.page(at: $0).flatMap { picture(of: $0) }.flatMap(NSImage.init(data:)) }   // without white margins
+  }
+  /// Tall pages stand side by side, so that the letters are bigger.
+  var side: Int { pictures.count > 1 && pictures.allSatisfy { $0.size.height > $0.size.width * 1.1 } ? 2 : 1 }
+  var shown: [NSImage] { Array(pictures.dropFirst(page).prefix(side)) }
+  func run() {
+    timer?.invalidate(); ticks = 0
+    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      guard let self = self else { return }
+      self.now = Date(); self.ticks += 1
+      if self.ticks % 15 == 0, self.pictures.count > self.side { self.page = self.page + self.side < self.pictures.count ? self.page + self.side : 0 }
+    }
+  }
+  func stop() { timer?.invalidate(); timer = nil }
+  func begin(in minutes: Double) { start = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 60).rounded(.up) * 60 + minutes * 60) }
+  /// The words next to the list. "last": the final minute.
+  static func words(round: Int, start: Date?, late: Int, now: Date) -> (head: String, big: String, small: String, last: Bool) {
+    guard let start = start else { return ("Round", "\(round)", "", false) }
+    let left = Int(start.timeIntervalSince(now).rounded(.up)), limit = late > 0 ? "Default time \(clock.string(from: start.addingTimeInterval(Double(late) * 60)))" : ""
+    if left <= 0 { return ("Round \(round)", "Started", "at \(clock.string(from: start))" + (limit.isEmpty ? "" : "\n" + limit), false) }
+    let time = left >= 3600 ? String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60) : String(format: "%d:%02d", left / 60, left % 60)
+    return ("Round \(round) starts in", time, "at \(clock.string(from: start))" + (limit.isEmpty ? "" : "\n" + limit), left <= 60)
+  }
+}
+/// Drawn for 1280 x 720 and made bigger or smaller to fit any screen.
+struct HallView: View {
+  @ObservedObject var m: HallModel
+  var body: some View {
+    GeometryReader { g in
+      let k = min(g.size.width / 1280, g.size.height / 720), w = HallModel.words(round: m.round, start: m.start, late: m.late, now: m.now), side: CGFloat = 340 * k
+      HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(w.head).font(.system(size: 30 * k, weight: .semibold))
+          Text(w.big).font(.system(size: (w.big.count > 5 ? 74 : 104) * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundColor(w.last ? Look.mark : .white)
+          Text(w.small).font(.system(size: 26 * k)).lineSpacing(6 * k).opacity(0.85)
+          Spacer()
+          Text(clock.string(from: m.now)).font(.system(size: 46 * k, weight: .semibold)).monospacedDigit()
+          if m.pictures.count > m.side { Text("Page \(m.page + 1)\(m.shown.count > 1 ? " and \(m.page + 2)" : "") of \(m.pictures.count)").font(.system(size: 20 * k)).opacity(0.85).padding(.top, 4 * k) }
+        }.foregroundColor(.white).padding(32 * k).frame(width: side, height: g.size.height, alignment: .leading)
+        ZStack {
+          Color.white
+          if m.shown.isEmpty { PieceView(piece: .queen, size: 220 * k) }
+          HStack(alignment: .top, spacing: 28 * k) {
+            ForEach(0..<m.shown.count, id: \.self) { i in Image(nsImage: m.shown[i]).resizable().interpolation(.high).aspectRatio(contentMode: .fit) }
+          }.padding(18 * k)
+        }.frame(width: g.size.width - side, height: g.size.height)
+      }.background(Color(NSColor(hex: 0x1F5C42)))
+    }.accessibilityElement(children: .ignore).accessibilityLabel("The screen in the hall")
+  }
+}
+final class BigScreen: NSWindow {
+  let model: HallModel
+  private var awake: NSObjectProtocol?, cable: NSObjectProtocol?
+  init(_ m: HallModel, on screen: NSScreen) {
+    model = m
     super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-    isReleasedWhenClosed = false; level = .statusBar; backgroundColor = NSColor(hex: 0x2E6A4E); setFrame(screen.frame, display: true)
-    let box = NSView(frame: NSRect(origin: .zero, size: screen.frame.size)); contentView = box
-    time.font = .monospacedDigitSystemFont(ofSize: 44, weight: .bold); time.textColor = .white; time.alignment = .right
-    time.frame = NSRect(x: box.bounds.width - 340, y: box.bounds.height - 74, width: 310, height: 56)
-    pdf.document = PDFDocument(url: file); pdf.displayMode = .singlePage; pdf.autoScales = true; pdf.displaysPageBreaks = false; pdf.backgroundColor = .clear
-    pdf.frame = NSRect(x: 30, y: 24, width: box.bounds.width - 60, height: box.bounds.height - 110)
-    box.addSubview(pdf); box.addSubview(time); tick()
-    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+    isReleasedWhenClosed = false; level = .statusBar; backgroundColor = NSColor(hex: 0x1F5C42); collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
+    contentView = NSHostingView(rootView: HallView(m: m)); setFrame(screen.frame, display: true)
+    awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Showing the list in the hall")
+    m.showing = true
+    // Without this, macOS would move the picture onto the arbiter's own screen.
+    let count = NSScreen.screens.count
+    cable = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+      if NSScreen.screens.count < count { self?.close() } else if let s = self?.screen { self?.setFrame(s.frame, display: true) }
+    }
   }
   override var canBecomeKey: Bool { true }
-  private func tick() {
-    time.stringValue = clock.string(from: Date()); ticks += 1
-    if ticks % 15 == 0 { if pdf.canGoToNextPage { pdf.goToNextPage(nil) } else { pdf.goToFirstPage(nil) } }
-  }
   override func cancelOperation(_ sender: Any?) { close() }   // Esc
-  override func close() { timer?.invalidate(); super.close() }
+  override func mouseDown(with event: NSEvent) { if NSScreen.screens.count == 1 { close() } }
+  override func close() { awake.map(ProcessInfo.processInfo.endActivity); awake = nil; cable.map(NotificationCenter.default.removeObserver); cable = nil; model.showing = false; super.close() }
+}
+struct HallControl: View {
+  @ObservedObject var m: HallModel
+  var screens = NSScreen.screens.count
+  var toggle: () -> Void = {}
+  func label(_ t: String) -> some View { Text(t).font(.system(size: 14.5, weight: .semibold)).foregroundColor(Look.ink).frame(width: 100, alignment: .leading) }
+  func quick(_ t: String, _ go: @escaping () -> Void) -> some View {
+    Button(t, action: go).buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundColor(Look.ink).padding(.horizontal, 8).frame(height: 28).background(RoundedRectangle(cornerRadius: 7).strokeBorder(Look.edge)).fixedSize()
+  }
+  var body: some View {
+    HStack(spacing: 0) {
+      VStack(spacing: 12) {
+        HallView(m: m).frame(width: 300, height: 169).clipShape(RoundedRectangle(cornerRadius: 6)).shadow(radius: 8)
+        Text(m.showing ? "The hall sees this now" : "This is what the hall will see").font(.system(size: 13)).foregroundColor(.white)
+      }.frame(width: 340, height: 520).background(Look.dark)
+      VStack(alignment: .leading, spacing: 0) {
+        Title("Big screen for the hall", size: 27)
+        Note(screens > 1 ? "Your projector or television is connected." : "No projector is connected. You can try it on this screen.", size: 14).padding(.top, 8)
+        VStack(alignment: .leading, spacing: 17) {
+          HStack {
+            label("List")
+            Picker("List", selection: $m.file) {
+              Text("No list, only the clock").tag(URL?.none)
+              ForEach(m.files, id: \.self) { f in Text(PrintModel.name(f) + ", " + when(modified(f))).tag(URL?.some(f)) }
+            }.labelsHidden()
+          }
+          HStack { label("Round"); Stepper(value: $m.round, in: 1...99) { Text("\(m.round)").font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(Look.ink) } }
+          HStack(alignment: .top) {
+            label("Starts").padding(.top, 5)
+            VStack(alignment: .leading, spacing: 9) {
+              HStack(spacing: 10) {
+                if let start = m.start {
+                  DatePicker("Starts", selection: Binding(get: { start }, set: { m.start = $0 }), displayedComponents: .hourAndMinute).labelsHidden().fixedSize()
+                  quick("No countdown") { m.start = nil }
+                } else { Text("No countdown").font(.system(size: 14)).foregroundColor(Look.soft).frame(height: 28) }
+              }
+              HStack(spacing: 7) { ForEach([5.0, 10, 15, 30], id: \.self) { n in quick("\(Int(n)) min") { m.begin(in: n) } } }
+            }
+          }
+          HStack {
+            label("Default time")
+            Picker("Default time", selection: $m.late) { Text("Don't show").tag(0); ForEach([15, 30, 60], id: \.self) { Text("\($0) min after the start").tag($0) } }.labelsHidden().fixedSize()
+          }
+        }.padding(.top, 24)
+        Spacer()
+        HStack {
+          Note(screens > 1 ? "" : "Press Esc to come back", size: 13); Spacer()
+          Button(m.showing ? "Stop showing" : screens > 1 ? "Show in the hall" : "Try it here", action: toggle).buttonStyle(MainButton()).keyboardShortcut(.defaultAction).fixedSize()
+        }
+      }.padding(EdgeInsets(top: 44, leading: 32, bottom: 24, trailing: 30)).frame(width: 420, height: 520, alignment: .topLeading)
+    }
+    .onChange(of: m.late) { UserDefaults.standard.set($0, forKey: "DefaultTime") }
+  }
 }
 
 // MARK: - Go back to an earlier copy
@@ -655,7 +775,7 @@ struct SettingsView: View {
 
 final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var wine: Process?, started = Date(), shown = false, retried = false, swapWanted = false, waiting: [URL] = []
-  var opening: NSPanel?, status: NSStatusItem?, printing: PrintModel?, big: BigScreen?, timer: Timer?, busy = false, ticks = 0
+  var opening: NSPanel?, status: NSStatusItem?, printing: PrintModel?, big: BigScreen?, hall: HallModel?, timer: Timer?, busy = false, ticks = 0
   var windows: [String: NSWindow] = [:]
   let lastPrint = Paths.support.appendingPathComponent("last-print"), pidFile = Paths.support.appendingPathComponent("starter.pid")
   var lastPrintDate = Date.distantPast
@@ -806,10 +926,9 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func add(_ t: String, _ s: Selector) { let i = NSMenuItem(title: t, action: s, keyEquivalent: ""); i.target = self; menu.addItem(i) }
     if newestPrint != nil {
       add("Print the last list again", #selector(printAgain))
-      if NSScreen.screens.count > 1 { add("Show it on the big screen", #selector(bigScreen)) }
       menu.addItem(.separator())
     }
-    add("Tournament check", #selector(check)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
+    add("Tournament check", #selector(check)); add("Big screen for the hall", #selector(bigScreen)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
     menu.addItem(.separator())
     add("Settings", #selector(settings)); add("Look for updates", #selector(updates)); add("Report a problem", #selector(report)); add("About", #selector(about))
     if URL(string: Project.tip) != nil { add("Leave a tip", #selector(leaveTip)) }
@@ -833,9 +952,22 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
   @objc func printAgain() { newestPrint.map(showPrint) }
   @objc func bigScreen() {
-    guard let file = printing?.file ?? newestPrint, NSScreen.screens.count > 1 else { return }
-    big?.close(); let b = BigScreen(file, on: NSScreen.screens[1]); big = b
-    NSApp.activate(ignoringOtherApps: true); b.makeKeyAndOrderFront(nil)
+    let lists = ((try? FileManager.default.contentsOfDirectory(at: Paths.printed, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []).filter { $0.pathExtension.lowercased() == "pdf" }.sorted { modified($0) > modified($1) }
+    // Keep a running countdown when the window is opened again, and offer the new lists.
+    let old = hall, m = HallModel(Array(lists.prefix(12)))
+    let wasOn = big?.isVisible == true
+    if let old = old { m.start = old.start; if wasOn { m.round = old.round; m.file = old.file } }
+    big?.close(); old?.stop(); hall = m; m.run()
+    if wasOn { showInHall(m) }
+    show("Big screen for the hall", HallControl(m: m) { [weak self] in
+      guard let self = self else { return }
+      if m.showing { self.big?.close() } else { self.showInHall(m) }
+    })
+  }
+  func showInHall(_ m: HallModel) {
+    let screens = NSScreen.screens
+    let b = BigScreen(m, on: screens.count > 1 ? screens[1] : screens[0]); big = b
+    if screens.count > 1 { b.orderFrontRegardless() } else { NSApp.activate(ignoringOtherApps: true); b.makeKeyAndOrderFront(nil) }
   }
   @objc func check() {
     let m = CheckModel(); m.settings = { [weak self] in self?.settings() }
@@ -915,6 +1047,10 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       k.rows[5] = CheckRow(name: "Copy outside this Mac", fact: "Tournaments are only on this Mac", good: false, button: "Choose a place"); save("check-to-do", CheckView(m: k))
       k.tab = 1; k.ticks = ["Practice", "Players", "Power"]; save("check-hall", CheckView(m: k))
       k.tab = 2; k.number = 3; k.ticks = ["Absent players", "Pairing", "Pairings out", "No-shows"]; save("check-round", CheckView(m: k))
+      let hall = HallModel(pdf.map { [$0] } ?? []); hall.round = 3; hall.start = hall.now.addingTimeInterval(720); hall.late = 15
+      save("hall-control", HallControl(m: hall, screens: 2)); save("hall", HallView(m: hall), 1280, 720)
+      hall.start = hall.now.addingTimeInterval(41); save("hall-last-minute", HallView(m: hall), 1280, 720)
+      hall.file = nil; hall.start = hall.now.addingTimeInterval(-60); save("hall-no-list", HallView(m: hall), 1024, 768)
       let s = SettingsModel(); s.version = "15.0.0.17"; s.status = "Tested on Mac"; s.previous = "15.0.0.16"; s.size = 1; save("settings", SettingsView(m: s))
     }
   }
@@ -990,6 +1126,10 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let a4 = NSSize(width: 595, height: 842), letter = NSSize(width: 612, height: 792)
     func near(_ a: NSSize?, _ b: NSSize) -> Bool { a.map { abs(min($0.width, $0.height) - min(b.width, b.height)) < 2 && abs(max($0.width, $0.height) - max(b.width, b.height)) < 2 } ?? false }
     want("prints one page on A4 and on US Letter", near(printed(a4, on: a4), a4) && near(printed(a4, on: letter), letter) && near(printed(NSSize(width: 842, height: 595), on: a4), a4))
+    let ten = Date(timeIntervalSince1970: 1_800_000_000)
+    func words(_ left: Double, _ late: Int = 0) -> (head: String, big: String, small: String, last: Bool) { HallModel.words(round: 3, start: ten, late: late, now: ten.addingTimeInterval(-left)) }
+    want("counts down to the round", words(720).big == "12:00" && words(3725).big == "1:02:05" && words(59.4).big == "1:00" && words(59.4).last && !words(61).last && words(720).head == "Round 3 starts in"
+      && words(0).big == "Started" && words(-90, 15).small.contains("Default time") && HallModel.words(round: 3, start: nil, late: 15, now: ten).big == "3")
     want("reads charger and space", CheckModel.power("-InternalBattery-0 63%; discharging; 3:10", free: 9_000_000_000).fact == "On battery, 63%. Plug in your charger."
       && CheckModel.power("Now drawing from 'AC Power'", free: 9_000_000_000).fact == "Plugged in, 9 GB free" && CheckModel.power("100%; charged", free: 2_000_000_000).good == false)
     want("compares versions", isNewer("15.0.0.100", than: "15.0.0.17") && !isNewer("1.0.0", than: "1.0.0"))
