@@ -160,19 +160,23 @@ struct OpeningView: View {
 final class PrintModel: ObservableObject {
   @Published var file: URL
   @Published var page = 0
-  @Published var copied = false
+  @Published var copied = 0   // how many pictures are on the clipboard, 0: none from this window
+  @Published var large = false
+  @Published var trouble = ""
+  @Published var printer: String?
   let document: PDFDocument?
   weak var window: NSWindow?
-  init(_ file: URL) { self.file = file; document = PDFDocument(url: file) }
+  init(_ file: URL, printer: String? = nil) { self.file = file; self.printer = printer; document = PDFDocument(url: file) }
+  var printNote: String { printer.map { "On paper, with \($0)" } ?? "No printer is set up on this Mac yet" }
   var pages: Int { document?.pageCount ?? 1 }
-  var image: NSImage { document?.page(at: page)?.thumbnail(of: NSSize(width: 816, height: 1152), for: .mediaBox) ?? NSImage() }
+  var image: NSImage { document?.page(at: page)?.thumbnail(of: large ? NSSize(width: 1900, height: 2052) : NSSize(width: 1000, height: 1080), for: .mediaBox) ?? NSImage() }
   var name: String { Self.name(file) }
   /// "Pairings round 1 2026-12-31 19.13.35" without the date
   static func name(_ file: URL) -> String {
     file.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d( \\(\\d+\\))?$", with: "", options: .regularExpression)
   }
   func turn(_ by: Int) {
-    page = min(max(0, page + by), pages - 1); copied = false
+    page = min(max(0, page + by), pages - 1); trouble = ""; if copied == 1 { copied = 0 }
   }
   func print() {
     guard let op = document.flatMap({ Self.operation($0, title: name) }) else { return }
@@ -203,9 +207,30 @@ final class PrintModel: ObservableObject {
     let pdf = PDFDocument(); if let page = PDFPage(image: image) { pdf.insert(page, at: 0) }
     return pdf
   }
-  func copyPicture() {
-    guard let p = document?.page(at: page), let png = picture(of: p) else { NSSound.beep(); return }
-    NSPasteboard.general.clearContents(); NSPasteboard.general.setData(png, forType: .png); copied = true
+  /// One page as picture data, several as picture files, which WhatsApp takes as one message with several pictures.
+  func copyPictures(all: Bool, to board: NSPasteboard = .general) {
+    trouble = ""
+    let wanted = all && pages > 1 ? Array(0..<pages) : [page]
+    if wanted.count == 1 {
+      guard let p = document?.page(at: page), let png = picture(of: p) else { trouble = "The picture could not be made. Share the PDF instead."; return }
+      board.clearContents(); board.setData(png, forType: .png); copied = 1; return
+    }
+    guard let files = pictureFiles(wanted) else { trouble = "The pictures could not be made. Share the PDF instead."; return }
+    board.clearContents(); board.writeObjects(files as [NSURL]); copied = files.count
+  }
+  /// Numbered, so that they stay in order. All pages or none: a missing page would leave players out.
+  func pictureFiles(_ wanted: [Int]) -> [URL]? {
+    let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent("Swiss-Manager pictures"), folder = root.appendingPathComponent(UUID().uuidString)
+    // Yesterday's pictures are not needed any more. Today's may still be on the clipboard.
+    for old in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] where modified(old) < Date(timeIntervalSinceNow: -86400) { try? fm.removeItem(at: old) }
+    guard (try? fm.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return nil }
+    var files: [URL] = []
+    for n in wanted {
+      let f = folder.appendingPathComponent(String(format: "%@ %02d.png", name, n + 1))
+      guard let p = document?.page(at: n), let png = autoreleasepool(invoking: { picture(of: p, scale: 2.5) }), (try? png.write(to: f)) != nil else { return nil }
+      files.append(f)
+    }
+    return files
   }
 }
 /// A page as a PNG picture without its white margins.
@@ -226,37 +251,59 @@ func picture(of page: PDFPage, scale: CGFloat = 3) -> Data? {
   return image.cropping(to: part).flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
 }
 struct PrintView: View {
+  static let size = NSSize(width: 980, height: 660)
   @ObservedObject var m: PrintModel
   var share: () -> Void = {}
-  func row(_ a: String, _ b: String, main: Bool = false, _ go: @escaping () -> Void) -> some View {
+  func row(_ icon: String, _ a: String, _ b: String, main: Bool = false, _ go: @escaping () -> Void) -> some View {
     Button(action: go) {
-      VStack(alignment: .leading, spacing: 2) { Text(a).font(.system(size: 15, weight: .semibold)); Text(b).font(.system(size: 13.5)) }
+      HStack(spacing: 14) {
+        Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 26).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) { Text(a).font(.system(size: 15, weight: .semibold)); Text(b).font(.system(size: 13.5)).lineLimit(1).truncationMode(.middle) }
+      }
     }.buttonStyle(ChoiceButton(main: main))
+  }
+  func arrow(_ icon: String, _ name: String, _ by: Int, _ off: Bool) -> some View {
+    Button { m.turn(by) } label: { Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 32).contentShape(Rectangle()) }
+      .keyboardShortcut(by < 0 ? .leftArrow : .rightArrow, modifiers: []).disabled(off).opacity(off ? 0.35 : 1).accessibilityLabel(name)
+  }
+  var paper: some View {
+    let shape = m.document?.page(at: m.page).map { p -> CGFloat in let b = p.bounds(for: .mediaBox); return p.rotation % 180 == 0 ? b.width / max(b.height, 1) : b.height / max(b.width, 1) } ?? 0.707
+    let fit = NSSize(width: min(500, 540 * shape), height: min(540, 500 / shape))
+    return ScrollView(m.large ? [.horizontal, .vertical] : []) {
+      Image(nsImage: m.image).resizable().interpolation(.high).frame(width: fit.width * (m.large ? 1.9 : 1), height: fit.height * (m.large ? 1.9 : 1)).background(Color.white)
+        .onTapGesture { m.large.toggle() }.accessibilityLabel("Preview of page \(m.page + 1)")
+    }.frame(width: m.large ? 500 : fit.width, height: m.large ? 540 : fit.height).shadow(color: .black.opacity(0.25), radius: 10, y: 3)
   }
   var body: some View {
     HStack(spacing: 0) {
-      VStack(spacing: 14) {
-        Image(nsImage: m.image).resizable().interpolation(.high).aspectRatio(contentMode: .fit).background(Color.white).frame(width: 272, height: 384).accessibilityLabel("Preview of the page")
-        HStack(spacing: 14) {
-          if m.pages > 1 { Button("‹") { m.turn(-1) }.accessibilityLabel("Page before").disabled(m.page == 0) }
-          Text("Page \(m.page + 1) of \(m.pages)").font(.system(size: 13))
-          if m.pages > 1 { Button("›") { m.turn(1) }.accessibilityLabel("Next page").disabled(m.page == m.pages - 1) }
-        }.buttonStyle(PlainButtonStyle()).font(.system(size: 20)).foregroundColor(.white)
-      }.padding(.top, 20).frame(width: 340, height: 520).background(Look.dark)
+      VStack(spacing: 0) {
+        Spacer(minLength: 0); paper; Spacer(minLength: 0)
+        HStack(spacing: 8) {
+          if m.pages > 1 { arrow("chevron.left", "Page before", -1, m.page == 0) }
+          Text("Page \(m.page + 1) of \(m.pages)").font(.system(size: 13.5)).monospacedDigit()
+          if m.pages > 1 { arrow("chevron.right", "Next page", 1, m.page >= m.pages - 1) }
+          Button { m.large.toggle() } label: { Image(systemName: m.large ? "minus.magnifyingglass" : "plus.magnifyingglass").font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 32).contentShape(Rectangle()) }
+            .accessibilityLabel(m.large ? "Show the whole page" : "Make it bigger").help(m.large ? "Show the whole page" : "Make it bigger")
+        }.buttonStyle(PlainButtonStyle()).foregroundColor(.white).frame(height: 32)
+      }.padding(.top, 32).padding(.bottom, 16).frame(width: 560, height: Self.size.height).background(Look.dark)
       VStack(alignment: .leading, spacing: 0) {
         Title("Your list is ready", size: 29)
         Text(m.name).font(.system(size: 15)).foregroundColor(Look.soft).lineLimit(2).padding(.top, 12)
         VStack(spacing: 10) {
-          row("Print", "On paper, with your usual printer", main: true) { m.print() }.keyboardShortcut(.defaultAction)
-          row(m.copied ? "Copied" : "Copy as picture", m.copied ? "Now paste it where you want it" : "Paste it into a WhatsApp group") { m.copyPicture() }
-          row("Share the PDF", "By AirDrop, Mail or Messages", share)
+          row("printer", "Print", m.printNote, main: true) { m.print() }.keyboardShortcut(.defaultAction)
+          if m.pages > 1 {
+            row(m.copied > 1 ? "checkmark" : "photo.on.rectangle", m.copied > 1 ? "\(m.copied) pictures copied" : "Copy all \(m.pages) pages", m.copied > 1 ? "Now paste them into the chat" : "As pictures, for a WhatsApp group") { m.copyPictures(all: true) }
+          }
+          row(m.copied == 1 ? "checkmark" : "photo", m.copied == 1 ? "Picture copied" : m.pages > 1 ? "Copy only page \(m.page + 1)" : "Copy as picture", m.copied == 1 ? "Now paste it into the chat" : m.pages > 1 ? "As one picture" : "For a WhatsApp group") { m.copyPictures(all: false) }
+          row("square.and.arrow.up", "Share the PDF", "By AirDrop, Mail or Messages", share)
         }.padding(.top, 24)
+        if !m.trouble.isEmpty { Note(m.trouble, size: 13.5).padding(.top, 14) }
         Spacer()
         HStack {
           Note("Saved in your Printed folder", size: 13); Spacer()
           Button("Open PDF") { NSWorkspace.shared.open([m.file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Preview.app"), configuration: NSWorkspace.OpenConfiguration()) }.buttonStyle(QuietButton()).fixedSize()
         }
-      }.padding(EdgeInsets(top: 54, leading: 40, bottom: 26, trailing: 40)).frame(width: 420, height: 520, alignment: .topLeading)
+      }.padding(EdgeInsets(top: 54, leading: 36, bottom: 26, trailing: 36)).frame(width: 420, height: Self.size.height, alignment: .topLeading)
     }
   }
 }
@@ -936,17 +983,17 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var newestPrint: URL? {
     ((try? FileManager.default.contentsOfDirectory(at: Paths.printed, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []).filter { $0.pathExtension.lowercased() == "pdf" }.max { modified($0) < modified($1) }
   }
-  func show<V: View>(_ name: String, _ view: V) {
+  func show<V: View>(_ name: String, width: CGFloat = 760, height: CGFloat = 520, _ view: V) {
     windows[name]?.close()
-    let w = makeWindow(name, view); windows[name] = w
+    let w = makeWindow(name, width: width, height: height, view); windows[name] = w
     NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
   }
   func showPrint(_ file: URL) {
     guard FileManager.default.fileExists(atPath: file.path) else { return }
-    let m = PrintModel(file); printing = m
-    show("Your list", PrintView(m: m) { [weak self] in   // the Share button
+    let m = PrintModel(file, printer: NSPrinter.printerNames.isEmpty ? nil : NSPrintInfo.defaultPrinter?.name ?? NSPrinter.printerNames[0]); printing = m
+    show("Your list", width: PrintView.size.width, height: PrintView.size.height, PrintView(m: m) { [weak self] in   // the Share button
       guard let view = self?.windows["Your list"]?.contentView else { return }
-      NSSharingServicePicker(items: [m.file]).show(relativeTo: NSRect(x: 380, y: view.isFlipped ? 330 : 190, width: 200, height: 1), of: view, preferredEdge: .maxY)
+      NSSharingServicePicker(items: [m.file]).show(relativeTo: NSRect(x: 620, y: view.isFlipped ? 420 : 240, width: 200, height: 1), of: view, preferredEdge: .maxY)
     })
     m.window = windows["Your list"]
   }
@@ -1034,7 +1081,8 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for dark in [false, true] {
       func save<V: View>(_ name: String, _ v: V, _ w: CGFloat = 760, _ h: CGFloat = 520) { snapshot(v, width: w, height: h, dark: dark, to: folder.appendingPathComponent((dark ? "dark-" : "") + name + ".png")) }
       save("opening-panel", OpeningView(), 440, 165)
-      if let pdf = pdf { save("after-print", PrintView(m: PrintModel(pdf))) }
+      if let pdf = pdf { let w = PrintView.size.width, h = PrintView.size.height, one = PrintModel(pdf, printer: "HP LaserJet")
+        save("after-print", PrintView(m: one), w, h); one.copied = one.pages; one.large = true; one.page = 1; save("after-print-copied", PrintView(m: one), w, h); save("after-print-no-printer", PrintView(m: PrintModel(pdf)), w, h) }
       func c(_ min: Double, _ r: Int?) -> Copy { Copy(file: URL(fileURLWithPath: "/x\(min)"), date: Date(timeIntervalSinceNow: -min * 60), round: r) }
       let t = { (n: String, c: [Copy]) in Tournament(file: URL(fileURLWithPath: "/\(n).TUNx"), copies: c) }
       save("earlier-copy", CopiesView(m: CopiesModel([t("Lagos Open", [c(3, nil), c(12, 3), c(159, 2), c(286, 1)]), t("Club Championship", []), t("Schools Under 12", [])])))
@@ -1128,6 +1176,17 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     want("prints one page on A4 and on US Letter", near(printed(a4, on: a4), a4) && near(printed(a4, on: letter), letter) && near(printed(NSSize(width: 842, height: 595), on: a4), a4))
     let ten = Date(timeIntervalSince1970: 1_800_000_000)
     func words(_ left: Double, _ late: Int = 0) -> (head: String, big: String, small: String, last: Bool) { HallModel.words(round: 3, start: ten, late: late, now: ten.addingTimeInterval(-left)) }
+    // All pages as pictures, in order, on a clipboard of our own
+    let book = PDFDocument(); for n in 0..<12 { PrintModel.testPage(a4).page(at: 0).map { book.insert($0, at: n) } }
+    let bookFile = dir.appendingPathComponent("Купа round 1 2027-01-02 10.00.00.pdf"); book.write(to: bookFile)
+    let board = NSPasteboard(name: NSPasteboard.Name("smm-test-\(UUID().uuidString)")), print = PrintModel(bookFile)
+    print.copyPictures(all: true, to: board)
+    let pasted = (board.readObjects(forClasses: [NSURL.self]) as? [URL]) ?? []
+    want("copies every page as a picture, in order", print.copied == 12 && pasted.count == 12 && pasted.map(\.lastPathComponent) == (1...12).map { String(format: "Купа round 1 %02d.png", $0) } && pasted.allSatisfy { NSImage(contentsOf: $0) != nil })
+    print.turn(3); print.copyPictures(all: false, to: board)
+    want("copies one page as a picture", print.copied == 1 && print.page == 3 && board.data(forType: .png) != nil)
+    print.turn(1); want("says copied only for the page that was copied", print.copied == 0)
+    board.releaseGlobally(); pasted.first.map { try? fm.removeItem(at: $0.deletingLastPathComponent()) }
     want("counts down to the round", words(720).big == "12:00" && words(3725).big == "1:02:05" && words(59.4).big == "1:00" && words(59.4).last && !words(61).last && words(720).head == "Round 3 starts in"
       && words(0).big == "Started" && words(-90, 15).small.contains("Default time") && HallModel.words(round: 3, start: nil, late: 15, now: ten).big == "3")
     want("reads charger and space", CheckModel.power("-InternalBattery-0 63%; discharging; 3:10", free: 9_000_000_000).fact == "On battery, 63%. Plug in your charger."
