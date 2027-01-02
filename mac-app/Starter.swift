@@ -698,6 +698,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     add("Tournament check", #selector(check)); add("Go back to an earlier copy", #selector(copies)); add("Open my tournaments folder", #selector(folder))
     menu.addItem(.separator())
     add("Settings", #selector(settings)); add("Look for updates", #selector(updates)); add("Report a problem", #selector(report)); add("About", #selector(about))
+    if URL(string: Project.tip) != nil { add("Leave a tip", #selector(leaveTip)) }
   }
   var newestPrint: URL? {
     ((try? FileManager.default.contentsOfDirectory(at: Paths.printed, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []).filter { $0.pathExtension.lowercased() == "pdf" }.max { modified($0) < modified($1) }
@@ -740,6 +741,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
   @objc func report() { Report.start() }
   @objc func about() { showAbout() }
+  @objc func leaveTip() { URL(string: Project.tip).map { _ = NSWorkspace.shared.open($0) } }
   @objc func updates() {
     Versions.latest { list in
       guard let list = list else { alert("The project page can't be reached", "Check your internet connection and try again."); return }

@@ -285,6 +285,9 @@ struct Content: View {
         Facts(rows: [("Tournaments", "Saved in the Swiss-Manager folder in your home folder"), ("Printing", "Makes a PDF that you can print or share"),
                      ("Installation code", "In Swiss-Manager, open Other, then Install"), ("Extras", "Click the pawn at the top of your screen")], width: 138).padding(.top, 24)
       } buttons: {
+        if let tip = URL(string: Project.tip) {
+          Button { NSWorkspace.shared.open(tip) } label: { Text("Leave a tip").underline().font(.system(size: 12.5)).foregroundColor(Look.soft) }.buttonStyle(.plain).fixedSize()
+        }
         Spacer()
         Button("Show my tournaments") { NSWorkspace.shared.open(Paths.data) }.buttonStyle(QuietButton()).fixedSize()
         yes("Open Swiss-Manager") { openSwissManager() }
