@@ -7,6 +7,17 @@ cd "$(dirname "$0")"
 VERSION="$(sed -n 's/^SMM_VERSION="\(.*\)"/\1/p' install.sh)"
 grep -qx "setup $VERSION" versions.txt || { echo "versions.txt must say: setup $VERSION" >&2; exit 1; }
 [ -f pdf-printing/ghostscript.tar.xz ] || { echo "Run ./pdf-printing/build.sh first." >&2; exit 1; }
+
+# A copy of Swiss-Manager for when its own site can't be reached. Its author,
+# Heinz Herzog, agreed to this on 1 January 2027. It is never in the Git repository
+# (.gitignore has *.exe), and only a version listed in versions.txt is accepted.
+SWISS="dist/SwissManagerUniCodeSetup.exe"
+tested() { [ -f "$SWISS" ] && grep -q "^swiss-manager .* $(shasum -a 256 "$SWISS" | cut -d ' ' -f 1)$" versions.txt; }
+mkdir -p dist
+if ! tested; then
+  curl -fsSL --retry 2 --connect-timeout 15 --max-time 600 -o "$SWISS" https://swiss-manager.at/unload/SwissManagerUniCodeSetup.exe
+  tested || { echo "swiss-manager.at has a version that is not in versions.txt. Test it first, then add it." >&2; exit 1; }
+fi
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/smm-build.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 ./mac-app/build.sh
@@ -17,7 +28,7 @@ mkdir -p "$APP/Contents/MacOS" "$RES/mac-app/build" "$RES/pdf-printing" "$RES/wi
 cp mac-app/build/Setup "$APP/Contents/MacOS/Setup"
 cp mac-app/build/Starter "$RES/mac-app/build/"
 cp mac-app/icon.js "$RES/mac-app/"
-cp install.sh uninstall.sh versions.txt LICENSE "$RES/"
+cp install.sh uninstall.sh versions.txt LICENSE "$SWISS" "$RES/"
 cp pdf-printing/{README.md,build.sh,print-to-pdf,ghostscript.tar.xz} "$RES/pdf-printing/"
 cp wine-patch/{README.md,COPYING.LIB,build.sh,wow64cpu-rosetta2.patch,wow64cpu.dll} "$RES/wine-patch/"
 iconutil -c icns dmg/SetupIcon.iconset -o "$RES/SetupIcon.icns"

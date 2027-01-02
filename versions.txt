@@ -1,4 +1,4 @@
 # The newest version of Swiss-Manager for Mac, and the Swiss-Manager versions
 # tested with it (version, SHA-256 of the installer). Setup and the app read this.
-setup 1.0.0
+setup 1.0.1
 swiss-manager 15.0.0.17 e9b5eee4536107b6889149b7c9c59ab1e1f808e8cdd5d807e7c3d05a2e674003

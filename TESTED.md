@@ -20,6 +20,7 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 | --- | --- |
 | Install from nothing, repair, update, remove | Works |
 | Wine download that breaks off | Carries on where it stopped |
+| New installation while swiss-manager.at can't be reached | Uses the copy that comes with Setup |
 | Damaged file during an update | Refused, everything put back |
 | Licence key entered by its owner, then a restart | Stays active |
 | Repair and update, activation entry in the settings | Kept (tested with a made-up entry) |
@@ -28,6 +29,7 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 | Save, close and open a tournament; double-click a tournament file | Works |
 | FIDE rating list update | Works |
 | Print to PDF, names with accents | Works |
+| Upload a new tournament to chess-results.com, with the full version (10 players, round 1) | Works |
 | Excel export | Works |
 | Swiss-Manager stops while opening (tested with a program made to crash) | Tried again by itself, then explained; "Open again" worked |
 | Report a problem | Makes the file, without the account name or licence data, and opens the form |
@@ -36,7 +38,9 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 ## Not tested yet
 
 - a real tournament with the full version
-- uploading to chess-results.com
+- updating a tournament that is already on chess-results.com
+- players from an Excel file
+- opening a tournament file made in Windows
 - paper from a real printer
 - the big screen window with a real projector
 - a second account on the same Mac

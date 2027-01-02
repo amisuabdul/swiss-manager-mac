@@ -6,7 +6,7 @@ import SwiftUI
 enum Project {
   static let author = "Amisu Abdulsemiu Omotoyosi"
   static let page = "https://github.com/amisuabdul/swiss-manager-mac"
-  static let site = "https://amisuabdul.github.io/swiss-manager-mac"
+  static let site = "https://swiss-manager-mac.vercel.app"
   static let versionsFile = "https://raw.githubusercontent.com/amisuabdul/swiss-manager-mac/main/versions.txt"
   static let appID = "io.github.amisuabdul.swiss-manager-mac"
   static var version: String { Bundle.main.object(forInfoDictionaryKey: "SMMVersion") as? String ?? "dev" }
@@ -271,7 +271,7 @@ enum Report {
     guard choice == 0 else { return }
     guard let zip = makeZip() else { alert("The report could not be made", "The log is in Library/Logs/SwissManagerMac.log."); return }
     NSWorkspace.shared.activateFileViewerSelecting([zip])
-    NSWorkspace.shared.open(URL(string: Project.site + "/help/report")!)   // the page says how, so it can change without a new app
+    NSWorkspace.shared.open(URL(string: Project.site + "/report")!)   // the page says how, so it can change without a new app
   }
   static var swissVersion: String { Paths.exe.flatMap(programVersion) ?? "not installed" }
   static func makeZip() -> URL? {

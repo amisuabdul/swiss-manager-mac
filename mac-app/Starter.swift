@@ -545,6 +545,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var windows: [String: NSWindow] = [:]
   let lastPrint = Paths.support.appendingPathComponent("last-print"), pidFile = Paths.support.appendingPathComponent("starter.pid")
   var lastPrintDate = Date.distantPast
+  let keepPlace = KeepPlace(bundle: Bundle.main.bundleIdentifier ?? "")
 
   func applicationDidFinishLaunching(_ n: Notification) {
     let bar = standardMenu("Swiss-Manager"), help = NSMenuItem(), menu = NSMenu(title: "Tournament")
@@ -552,7 +553,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard Paths.exe != nil, FileManager.default.isExecutableFile(atPath: Paths.wineBin.appendingPathComponent("wine").path) else {
       let setup = URL(fileURLWithPath: "/Applications/Swiss-Manager Setup.app"), there = FileManager.default.fileExists(atPath: setup.path)
       if alert("Swiss-Manager is not set up for this account", there ? "Setup does this in a few minutes." : "Download Setup from the project page and run it.", [there ? "Open Setup" : "Open the page", "Quit"]) == 0 {
-        NSWorkspace.shared.open(there ? setup : URL(string: Project.site + "/guide/install")!)
+        NSWorkspace.shared.open(there ? setup : URL(string: Project.site + "/docs/start/install")!)
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }; return
     }
@@ -563,6 +564,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lastPrintDate = modified(lastPrint)
     try? String(getpid()).write(to: pidFile, atomically: true, encoding: .utf8)
     makeStatusItem()
+    keepPlace.begin()
     if swissWindow == nil { start(waiting) } else { waiting.forEach { start([$0]) } }
     waiting = []
     timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
@@ -742,7 +744,7 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Versions.latest { list in
       guard let list = list else { alert("The project page can't be reached", "Check your internet connection and try again."); return }
       if isNewer(list.setup, than: Project.version) {
-        if alert("Version \(list.setup) for Mac is ready", "You have \(Project.version). Download it, open Setup and click Repair.", ["Open the page", "Later"]) == 0 { NSWorkspace.shared.open(URL(string: Project.site + "/guide/install")!) }
+        if alert("Version \(list.setup) for Mac is ready", "You have \(Project.version). Download it, open Setup and click Repair.", ["Open the page", "Later"]) == 0 { NSWorkspace.shared.open(URL(string: Project.site + "/docs/start/install")!) }
       } else if let best = list.tested.max(by: { isNewer($1, than: $0) }), isNewer(best, than: Report.swissVersion) {
         if alert("Swiss-Manager \(best) is ready", "You have \(Report.swissVersion). Quit Swiss-Manager, then click Update in Setup.", ["Open Setup", "Later"]) == 0 { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Swiss-Manager Setup.app")) }
       } else { alert("You are up to date", "Swiss-Manager \(Report.swissVersion), version \(Project.version) for Mac.") }
@@ -824,6 +826,25 @@ final class StarterApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     })), let page = PDFPage(image: blank), case let book = PDFDocument(), case () = book.insert(page, at: 0), let png = picture(of: page, scale: 1), let rep = NSBitmapImageRep(data: png) {
       want("cuts the white margins off a picture", abs(rep.pixelsWide - 224) < 4 && abs(rep.pixelsHigh - 74) < 4)
     } else { want("makes a picture of a page", false) }
+    // Coming back to the desktop with Swiss-Manager: (app, second, desktop changed at, Swiss-Manager visible)
+    func comesBack(_ steps: [(Bool, Double, Double?, Bool)]) -> Bool {
+      var p = Place(), last = false; p.activate(swiss: true, at: 0)
+      for s in steps {
+        p.activate(swiss: s.0, at: s.1)
+        if let c = s.2 { if c - s.1 > Place.stay { p.settled(activatedAt: s.1, swissVisible: true) }; p.desktopChanged(at: c); last = p.shouldReturn(swissVisible: s.3) }
+        else { p.settled(activatedAt: s.1, swissVisible: true) }
+      }
+      return last
+    }
+    want("comes back in front after a swipe", comesBack([(false, 10, 10, false), (false, 20, 20, true)]))
+    want("comes back after a slow change of desktop", comesBack([(false, 10, 14.5, false), (false, 20, 20, true)]))
+    want("leaves another app in front if it was in use", !comesBack([(false, 5, nil, true), (false, 10, 10, false), (false, 20, 20, true)]))
+    want("leaves an app in front that was clicked in the Dock", !comesBack([(false, 10, 10, false), (false, 20, 20.8, true)]))
+    let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), main = CGRect(x: 0, y: 33, width: 1492, height: 859)
+    func sees(_ swiss: CGRect, _ other: CGRect) -> Bool { KeepPlace.sees(swiss: 1, front: 2, windows: [(2, other), (1, swiss)], screens: [screen]) }
+    want("sees Swiss-Manager beside another window", sees(main, CGRect(x: 200, y: 90, width: 1000, height: 700)))
+    want("ignores a window on a desktop that slides away", !sees(main.offsetBy(dx: -3150, dy: 0), CGRect(x: 200, y: 90, width: 1000, height: 700)))
+    want("never leaves an app in full screen", !sees(main, screen) && !sees(main, CGRect(x: 0, y: 33, width: 1512, height: 949)))
     want("compares versions", isNewer("15.0.0.100", than: "15.0.0.17") && !isNewer("1.0.0", than: "1.0.0"))
     if dir.path.contains("printing") || CommandLine.arguments.count > 3 { want("prints a test page", CheckModel.printTest()) }
     return ok

@@ -16,7 +16,7 @@ For chess arbiters: use Swiss-Manager on your Mac. Free, open source, unofficial
 
 ![The Setup window](docs/public/setup.png)
 
-> **Unofficial.** This project is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. It contains no Swiss-Manager files; Setup downloads them from swiss-manager.at. Please don't ask the author of Swiss-Manager for help with this Mac version.
+> **Unofficial.** This project is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. Heinz Herzog has agreed to this Mac version, but he doesn't make it and can't give support for it. Setup downloads Swiss-Manager from swiss-manager.at. The disk image also carries an unchanged copy, with his permission, for when that site can't be reached. The copy is not in this repository, and the MIT licence doesn't cover it. Please don't ask the author of Swiss-Manager for help with this Mac version.
 
 ## What you get
 

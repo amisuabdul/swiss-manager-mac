@@ -4,7 +4,7 @@
 # Safe to run again: finished steps are skipped, tournament data is kept.
 set -Eeuo pipefail   # -E: the ERR trap below also covers functions
 
-SMM_VERSION="1.0.0"
+SMM_VERSION="1.0.1"
 SUPPORT="$HOME/Library/Application Support/SwissManagerMac"
 PREFIX="$SUPPORT/prefix"
 WINE_APP="$SUPPORT/Wine Stable.app"
@@ -498,6 +498,16 @@ check_version() {
   [ "$ALLOW_UNTESTED" = 1 ] ||
     ask "untested $(program_version "$1")" "This version of Swiss-Manager is newer than the one we tested. It will probably work, but don't try it right before a tournament." "Install anyway"
 }
+# The disk image carries a tested copy, for a new installation when the official
+# site can't be reached. Never for an update: the copy could be the older one.
+use_spare_copy() {
+  local spare="$HERE/SwissManagerUniCodeSetup.exe" sum
+  [ "$UPDATE" = 0 ] && [ -f "$spare" ] || return 1
+  sum="$(sha256 "$spare")"
+  [ -n "$sum" ] && grep -q "$sum" "$HERE/versions.txt" || return 1
+  echo "The official site could not be reached. Using the copy that came with Setup." >>"$LOG"
+  INSTALLER="$spare"
+}
 # 999 means that no language was chosen yet. Without a choice Swiss-Manager asks
 # at every start, so begin with the language of the Mac.
 set_language() {
@@ -527,7 +537,9 @@ if [ -z "$(find_exe "$PREFIX")" ] || [ -n "$INSTALLER" ] || [ "$UPDATE" = 1 ]; t
       LINK="$(cat "$TMP/page" 2>/dev/null | grep -oE 'unload/SwissManagerUniCodeSetup\.exe[^"'"'"' <]*' | head -n 1 || true)"
       URL="$SM_DIRECT"
       if [ -n "$LINK" ]; then URL="https://swiss-manager.at/$LINK"; fi
-      if fetch "$URL" "$INSTALLER"; then break; fi
+      # A hotel's login page also counts as a failed download.
+      if fetch "$URL" "$INSTALLER" && is_program "$INSTALLER"; then break; fi
+      if use_spare_copy; then break; fi
       ask offline "Swiss-Manager could not be downloaded. Check your internet connection. You can also download it yourself and use --installer." "Carry on" || stop
       tell "step swiss"
     done

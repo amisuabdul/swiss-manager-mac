@@ -1,6 +1,14 @@
-Swiss-Manager for Mac, version 1.0.0. Made by **Amisu Abdulsemiu Omotoyosi**. Free and unofficial.
+Swiss-Manager for Mac, version 1.0.1. Made by **Amisu Abdulsemiu Omotoyosi**. Free and unofficial.
 
 **Download `Swiss-Manager-Mac-Installer.dmg`**, open it and double-click **Swiss-Manager Setup**. macOS stops it the first time because this project has no paid Apple certificate; the window shows the three clicks that allow it.
+
+**New in 1.0.1**
+
+- When you come back from another desktop or a full-screen app, Swiss-Manager is in front again. Before, macOS put Finder or another app there.
+- If swiss-manager.at can't be reached during a new installation, Setup uses the copy of Swiss-Manager that now comes with it. Its author, Heinz Herzog, has agreed to this.
+- Help and "Report a problem" open the new website, https://swiss-manager-mac.vercel.app
+
+**Have 1.0.0?** Save your tournament and quit Swiss-Manager, open the new Setup and click **Repair**. Your tournaments and your licence stay.
 
 **What it does**
 
@@ -14,10 +22,8 @@ Swiss-Manager for Mac, version 1.0.0. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 
 **Not known to work yet:** Macs with an Intel chip. Wine did not start on GitHub's Intel test machines, which have a macOS protection switched off that normal Macs have on. If you have an Intel Mac, please tell us how it goes.
 
-**Not tested yet:** Swiss-Manager on other macOS versions, a real tournament with the full version, uploading to chess-results.com, printing on paper and a real projector. Try your whole tournament day before you rely on it, and keep a fallback nearby. [Full list](https://github.com/amisuabdul/swiss-manager-mac/blob/main/TESTED.md)
+**Not tested yet:** Swiss-Manager on other macOS versions, a real tournament with the full version, players from an Excel file, printing on paper and a real projector. Try your whole tournament day before you rely on it, and keep a fallback nearby. [Full list](https://github.com/amisuabdul/swiss-manager-mac/blob/main/TESTED.md)
 
-**Had the test version?** Quit Swiss-Manager, open the new Setup and click **Repair**. Your tournaments and your licence stay.
-
-**Something wrong, or does it work on your Mac?** [Tell us here](https://github.com/amisuabdul/swiss-manager-mac/issues/new/choose).
+**Something wrong, or does it work on your Mac?** [Tell us here](https://swiss-manager-mac.vercel.app/report), no account needed.
 
 `Swiss-Manager-Mac-Sources.tar` is the source code of Ghostscript and the Wine file, as their licences ask. You don't need it to install.
