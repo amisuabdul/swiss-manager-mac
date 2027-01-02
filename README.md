@@ -3,7 +3,7 @@
 
 # Swiss-Manager for Mac
 
-For chess arbiters: use Swiss-Manager on your Mac. Free, open source, unofficial.
+For chess arbiters: use Swiss-Manager on your Mac. Free and open source. Heinz Herzog, the author of Swiss-Manager, has agreed to it.
 
 ### [Arbiters: go to the website to download and get help](https://swiss-manager-mac.vercel.app/)
 
@@ -16,7 +16,7 @@ For chess arbiters: use Swiss-Manager on your Mac. Free, open source, unofficial
 
 ![The Setup window](docs/public/setup.png)
 
-> **Unofficial.** This project is not affiliated with, endorsed by or supported by Swiss-Manager or its author, Heinz Herzog. Heinz Herzog has agreed to this Mac version, but he doesn't make it and can't give support for it. Setup downloads Swiss-Manager from swiss-manager.at. The disk image also carries an unchanged copy, with his permission, for when that site can't be reached. The copy is not in this repository, and the MIT licence doesn't cover it. Please don't ask the author of Swiss-Manager for help with this Mac version.
+> Heinz Herzog, the author of Swiss-Manager, has agreed to this Mac version and to the copy that comes with Setup. He doesn't make it or support it, so it's unofficial. Setup downloads Swiss-Manager from swiss-manager.at. The disk image also carries an unchanged copy, with his permission, for when that site can't be reached. The copy is not in this repository, and the MIT licence doesn't cover it. Please don't ask the author of Swiss-Manager for help with this Mac version.
 
 ## What you get
 
@@ -31,7 +31,7 @@ For chess arbiters: use Swiss-Manager on your Mac. Free, open source, unofficial
 
 ## Before you rely on it
 
-It has been tested by hand on **one Mac**: a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17. macOS 15 and 26 on Apple chips are only checked automatically, without Swiss-Manager. **Intel Macs are not known to work yet.** Nobody has run a real tournament with it yet. [The full list is here.](TESTED.md)
+We tested it by hand on **one Mac**: a MacBook Pro with an M1 Pro chip and macOS 27, with Swiss-Manager 15.0.0.17. An arbiter in the UK has told us that it also works on an M5 with macOS 27. [The newest list of Macs](https://swiss-manager-mac.vercel.app/docs/help/which-macs) is on the website. macOS 15 and 26 on Apple chips are only checked automatically, without Swiss-Manager. **Intel Macs are not known to work yet.** Nobody has run a real tournament with it yet. [The full list is here.](TESTED.md)
 
 Try your whole tournament day first, and keep a Windows PC or another fallback nearby for your first event.
 
