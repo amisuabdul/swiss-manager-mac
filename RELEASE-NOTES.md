@@ -1,6 +1,10 @@
-Swiss-Manager for Mac, version 1.0.1. Made by **Amisu Abdulsemiu Omotoyosi**. Free and unofficial.
+Swiss-Manager for Mac, version 1.0.2. Made by **Amisu Abdulsemiu Omotoyosi**. Free and unofficial.
 
 **Download `Swiss-Manager-Mac-Installer.dmg`**, open it and double-click **Swiss-Manager Setup**. macOS stops it the first time because this project has no paid Apple certificate; the window shows the three clicks that allow it.
+
+**New in 1.0.2**
+
+- "Leave a tip" in the last window of Setup and in the pawn menu. It opens a page where you choose your currency. Tips are optional and change nothing in the app.
 
 **New in 1.0.1**
 
@@ -8,7 +12,7 @@ Swiss-Manager for Mac, version 1.0.1. Made by **Amisu Abdulsemiu Omotoyosi**. Fr
 - If swiss-manager.at can't be reached during a new installation, Setup uses the copy of Swiss-Manager that now comes with it. Its author, Heinz Herzog, has agreed to this.
 - Help and "Report a problem" open the new website, https://swiss-manager-mac.vercel.app
 
-**Have 1.0.0?** Save your tournament and quit Swiss-Manager, open the new Setup and click **Repair**. Your tournaments and your licence stay.
+**Have an older version?** Save your tournament and quit Swiss-Manager, open the new Setup and click **Repair**. Your tournaments and your licence stay.
 
 **What it does**
 

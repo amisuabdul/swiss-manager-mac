@@ -4,7 +4,7 @@
 # Safe to run again: finished steps are skipped, tournament data is kept.
 set -Eeuo pipefail   # -E: the ERR trap below also covers functions
 
-SMM_VERSION="1.0.1"
+SMM_VERSION="1.0.2"
 SUPPORT="$HOME/Library/Application Support/SwissManagerMac"
 PREFIX="$SUPPORT/prefix"
 WINE_APP="$SUPPORT/Wine Stable.app"
