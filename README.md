@@ -49,13 +49,11 @@ When Setup says that Swiss-Manager is ready, open it from Applications or Spotli
 
 ### Check your download
 
-`SHA256SUMS.txt` on the download page has the checksums.
-
-**Version 1.0.2 was built on the maintainer's Mac,** from the code of the tag `v1.0.2`, because GitHub had no free Mac that day. So there is no record from GitHub for it, and the command below fails for 1.0.2. You can [build it yourself](https://swiss-manager-mac.vercel.app/docs/developers/build) from the same code.
-
-1.0.0 and 1.0.1 were built by GitHub. With [GitHub's command line tool](https://cli.github.com) you can prove it for those files:
+The .dmg is built by GitHub from the code on this page, not on somebody's computer. With [GitHub's command line tool](https://cli.github.com) you can prove it:
 
     gh attestation verify Swiss-Manager-Mac-Installer.dmg -R amisuabdul/swiss-manager-mac
+
+`SHA256SUMS.txt` on the download page has the checksums.
 
 ## Demo or licence key
 
