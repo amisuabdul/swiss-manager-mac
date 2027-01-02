@@ -39,7 +39,7 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 | 1.0.2: helpers' results into Swiss-Manager with one import (demo, invented players; browsers on the same Mac, not phones) | Right boards, no result replaced |
 | 1.0.2: practice tournament, all ten tasks (demo) | Works as described |
 | 1.0.2: rating file check, with files that Swiss-Manager made (invented players) | Complete files pass, each kind of mistake is found |
-| 1.0.2: "Did it work?" | Appears after a paired round and a list, and stays away when no round was paired. Its buttons were not clicked by hand |
+| 1.0.2: "Did it work?" | Appears after a paired round and a list, and stays away when no round was paired. A test program pressed its three buttons, and each did what it says |
 | Longest run | 55 minutes, no crash |
 
 ## Not tested yet
