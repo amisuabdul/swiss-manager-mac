@@ -36,6 +36,10 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 | Excel export | Works |
 | Swiss-Manager stops while opening (tested with a program made to crash) | Tried again by itself, then explained; "Open again" worked |
 | Report a problem | Makes the file, without the account name or licence data, and opens the form |
+| 1.0.2: helpers' results into Swiss-Manager with one import (demo, invented players; browsers on the same Mac, not phones) | Right boards, no result replaced |
+| 1.0.2: practice tournament, all ten tasks (demo) | Works as described |
+| 1.0.2: rating file check, with files that Swiss-Manager made (invented players) | Complete files pass, each kind of mistake is found |
+| 1.0.2: "Did it work?" | Appears after a paired round and a list, and stays away when no round was paired. Its buttons were not clicked by hand |
 | Longest run | 55 minutes, no crash |
 
 ## Not tested yet
@@ -44,7 +48,10 @@ GitHub's own Macs check every change automatically. With an Apple chip and macOS
 - updating a tournament that is already on chess-results.com
 - players from an Excel file
 - opening a tournament file made in Windows
-- paper from a real printer
+- paper from a real printer, also the test page
+- results from real phones, in the Wi-Fi of a hall
+- the arbiter tools on Windows
+- a rating file from a real event, and FIDE's own upload
 - the big screen window with a real projector
 - a second account on the same Mac
 - a disk that is really full
